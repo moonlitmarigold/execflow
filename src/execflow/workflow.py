@@ -1,0 +1,70 @@
+from dataclasses import dataclass, field
+from typing import Any, Self
+from uuid import UUID, uuid4
+
+from pydantic import ImportString, TypeAdapter
+
+from .dependency import Dependency
+from .execs import IMPORT_PATH, Exec
+
+DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])
+
+
+@dataclass
+class Workflow:
+    """A group of execs that run together, after their data, connection and workflow dependencies.
+
+    It is used as a context manager while a command fills it.
+    """
+
+    id: UUID = field(default_factory=uuid4)
+    execs: list[Exec] = field(default_factory=list)
+    data_dependencies: list[type[Dependency]] = field(default_factory=list)
+    connection_dependencies: list[type[Dependency]] = field(default_factory=list)
+    workflow_dependencies: list[UUID] = field(default_factory=list)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        pass
+
+    def add(self, *execs: Exec) -> Self:
+        self.execs.extend(execs)
+        return self
+
+    def add_data(self, *deps: type[Dependency]) -> Self:
+        self.data_dependencies.extend(deps)
+        return self
+
+    def add_connection(self, *deps: type[Dependency]) -> Self:
+        self.connection_dependencies.extend(deps)
+        return self
+
+    def after(self, *workflows: "Workflow") -> Self:
+        self.workflow_dependencies.extend(workflow.id for workflow in workflows)
+        return self
+
+    def dependencies(self) -> list[type[Dependency]]:
+        """The data and connection dependencies, then what the execs need, each once."""
+        needs = [dep for exec_ in self.execs for dep in exec_.NEEDS]
+        return list(dict.fromkeys([*self.data_dependencies, *self.connection_dependencies, *needs]))
+
+    def dump(self) -> dict[str, Any]:
+        """The workflow as JSON data, with classes as import paths."""
+        return {
+            "workflow": IMPORT_PATH.dump_python(type(self), mode="json"),
+            "id": str(self.id),
+            "data_dependencies": DEPENDENCY_PATHS.dump_python(self.data_dependencies, mode="json"),
+            "connection_dependencies": DEPENDENCY_PATHS.dump_python(self.connection_dependencies, mode="json"),
+            "workflow_dependencies": [str(uuid) for uuid in self.workflow_dependencies],
+            "execs": [exec_.dump() for exec_ in self.execs],
+        }
+
+
+class ExecWorkflow(Workflow):
+    """Workflow for commands without lasting effects, e.g. listing servers."""
+
+
+class FileWorkflow(Workflow):
+    """Workflow whose execs write files. The temp copy, commit and cache from the design notes aren't built yet."""
