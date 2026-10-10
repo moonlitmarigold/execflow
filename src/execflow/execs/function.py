@@ -1,0 +1,28 @@
+from .base import *
+
+@dataclass(frozen=True)
+class FunctionExec(Exec):
+    """Calls `owner.method(scope)`. The owner is stored as an import path, so the exec survives a JSON round trip."""
+
+    owner: ImportString[type]
+    method: str
+
+    def __post_init__(self):
+        if not isinstance(self.owner, type):
+            raise TypeError(f"owner must be a class, got {self.owner!r}")
+        # ImportString writes `module.__name__`, which only imports back for a module-level class
+        if self.owner.__qualname__ != self.owner.__name__:
+            raise TypeError(f"{self.owner.__qualname__} must be a module-level class to be stored as an import path")
+        attribute = inspect.getattr_static(self.owner, self.method, None)
+        if not isinstance(attribute, staticmethod | classmethod):
+            raise TypeError(
+                f"{self.owner.__qualname__}.{self.method} must be a staticmethod or classmethod, "
+                f"got {type(attribute).__name__}"
+            )
+
+    @property
+    def name(self) -> str:
+        return f"{self.owner.__qualname__}.{self.method}"
+
+    def run(self, scope: DependencyScope):
+        getattr(self.owner, self.method)(scope)

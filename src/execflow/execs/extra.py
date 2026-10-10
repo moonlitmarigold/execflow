@@ -1,0 +1,23 @@
+from .base import *
+
+@dataclass(frozen=True)
+class PrintResult(Exec):
+    NEEDS = (TerminalDependency,)
+
+    content: str
+
+    def run(self, scope: DependencyScope):
+        # Text, not str: rich would read "[...]" in the content as markup. print() adds the final newline itself,
+        # so a content that already ends with one isn't followed by a blank line
+        scope.get(TerminalDependency).result(Text(self.content.removesuffix("\n")))
+
+
+@dataclass(frozen=True)
+class SysExec(Exec):
+    """A local command as an argv list, run in `cwd` relative to the workspace. Not wired yet: run() raises."""
+
+    argv: tuple[str, ...]
+    cwd: PurePosixPath | None = None
+
+    def run(self, scope: DependencyScope):
+        raise NotImplementedError("SysExec isn't wired yet; local commands come with the first BuildWorkflow")
