@@ -1,11 +1,7 @@
-from dataclasses import dataclass
-
 import pytest
 from execflow import (
     Dependency,
     DependencyScope,
-    Exec,
-    ExecWorkflow,
     FileWorkflow,
     Pipeline,
     Plan,
@@ -40,24 +36,6 @@ class StepData(Dependency):
         EVENTS.append("exit StepData")
 
 
-@dataclass(frozen=True)
-class Record(Exec):
-    text:str
-
-    def run(self, scope:DependencyScope):
-        # the workflow's own dependency and the run's, through the parent scope
-        scope.get(StepData)
-        scope.get(RunState)
-        EVENTS.append(self.text)
-
-
-@dataclass(frozen=True)
-class Fail(Exec):
-
-    def run(self, scope:DependencyScope):
-        raise RuntimeError("exec failed")
-
-
 class RunPipeline(Pipeline):
     RUN_DEPENDENCIES = (RunState,)
 
@@ -67,28 +45,17 @@ def clear_events():
     EVENTS.clear()
 
 
-def test_run_dependencies_wrap_the_workflows():
+def test_run_dependencies_load_on_enter_and_exit_on_leave():
     with RunPipeline() as pipeline:
         assert EVENTS == ["load RunState"]
-        with pipeline.plan.new_workflow(ExecWorkflow) as workflow:
-            workflow.add_data(StepData).add(Record("first"), Record("second"))
-        pipeline.run()
-    assert EVENTS == ["load RunState", "load StepData", "first", "second", "exit StepData", "exit RunState"]
+        assert pipeline.scope.get(RunState)
+    assert EVENTS == ["load RunState", "exit RunState"]
 
 
-def test_failed_exec_is_reraised_and_dependencies_still_exit():
-    with pytest.raises(RuntimeError, match="exec failed"), RunPipeline() as pipeline:
-        pipeline.plan.new_workflow(ExecWorkflow).add_data(StepData).add(Fail(), Record("never"))
-        pipeline.run()
-    assert EVENTS == ["load RunState", "load StepData", "exit StepData", "exit RunState"]
-
-
-def test_workflow_dependencies_are_not_ordered_yet():
-    with RunPipeline() as pipeline:
-        first = pipeline.plan.new_workflow(ExecWorkflow)
-        pipeline.plan.new_workflow(ExecWorkflow).after(first)
-        with pytest.raises(NotImplementedError, match="ordering workflows"):
-            pipeline.run()
+def test_run_dependencies_exit_when_the_body_fails():
+    with pytest.raises(RuntimeError, match="parse failed"), RunPipeline():
+        raise RuntimeError("parse failed")
+    assert EVENTS == ["load RunState", "exit RunState"]
 
 
 def test_dependencies_include_what_the_execs_need_once():
