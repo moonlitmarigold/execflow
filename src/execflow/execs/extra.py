@@ -2,6 +2,7 @@ from .base import *
 
 @dataclass(frozen=True)
 class PrintResult(Exec):
+    """Queues `content` for stdout as is; TerminalDependency prints it when the run exits."""
     NEEDS = (TerminalDependency,)
 
     content: str

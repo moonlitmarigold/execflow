@@ -2,6 +2,7 @@ from .base import *
 
 @dataclass(frozen=True)
 class WriteFile(Exec):
+    """Writes `content` to `path` with the permission bits `mode`, creating missing parent folders."""
     path: Path
     content: str
     mode: int = 0o644
