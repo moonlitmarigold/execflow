@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Self
 from uuid import UUID, uuid4
+from itertools import chain
 
 from pydantic import ImportString, TypeAdapter
 
@@ -22,6 +23,9 @@ class Workflow:
     data_dependencies: list[type[Dependency]] = field(default_factory=list)
     connection_dependencies: list[type[Dependency]] = field(default_factory=list)
     workflow_dependencies: list[UUID] = field(default_factory=list)
+
+    pre_exec:list[type["Workflow"]] = field(default_factory=list)
+    post_exec:list[type["Workflow"]] = field(default_factory=list)
 
     def __enter__(self) -> Self:
         return self
@@ -60,6 +64,10 @@ class Workflow:
             "workflow_dependencies": [str(uuid) for uuid in self.workflow_dependencies],
             "execs": [exec_.dump() for exec_ in self.execs],
         }
+    
+    def __iter__(self):
+        return chain.from_iterable(([x.__iter__ for x in self.pre_exec], self.execs, [x.__iter__ for x in self.post_exec]))
+        
 
 
 class ExecWorkflow(Workflow):

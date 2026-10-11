@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, ClassVar
 from enum import StrEnum, auto
+import traceback
 
 from pydantic import ImportString, TypeAdapter
 from rich.text import Text
@@ -21,6 +22,21 @@ class Status(StrEnum):
     success = auto()
     failed = auto()
     warning = auto()
+
+@dataclass(frozen=True)
+class ExecResult:
+    status: Status
+    exception: str | None
+    traceback: str | None
+
+    @classmethod
+    def from_exception(cls, exc: Exception):
+        snapshot = traceback.TracebackException.from_exception(exc)
+        return cls(Status.failed, snapshot.exc_type_str, "".join(snapshot.format()))
+
+    @classmethod
+    def success(cls):
+        return cls(Status.success, None, None)
 
 @dataclass(frozen=True)
 class Exec:
