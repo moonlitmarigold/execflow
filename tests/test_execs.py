@@ -1,25 +1,26 @@
 from pathlib import Path
 
 import pytest
-from execflow import DependencyScope, FunctionExec, PrintResult, SysExec, TerminalDependency, WriteFile
+from execflow import DependencyScope, FunctionExec, PrintResult, SysExec, TerminalDependency, Vars, WriteFile
 from pydantic import TypeAdapter
 
-CALLS:list[DependencyScope] = []
+CALLS:list[tuple[DependencyScope, Vars]] = []
 
 
 class Owner:
 
     @classmethod
-    def record(cls, scope:DependencyScope):
-        CALLS.append(scope)
+    def record(cls, scope:DependencyScope, vars:Vars):
+        CALLS.append((scope, vars))
 
-    def plain(self, scope:DependencyScope): ...
+    def plain(self, scope:DependencyScope, vars:Vars): ...
 
 
-def test_function_exec_runs_with_the_scope():
+def test_function_exec_runs_with_the_scope_and_vars():
+    vars = Vars()
     with DependencyScope() as scope:
-        FunctionExec(Owner, "record").run(scope)
-    assert CALLS == [scope]
+        FunctionExec(Owner, "record").run(scope, vars)
+    assert CALLS == [(scope, vars)]
 
 
 def test_function_exec_round_trips_through_json():
@@ -41,7 +42,7 @@ def test_function_exec_rejects_instance_methods():
 def test_function_exec_rejects_nested_classes():
     class Nested:
         @staticmethod
-        def run(scope:DependencyScope): ...
+        def run(scope:DependencyScope, vars:Vars): ...
 
     with pytest.raises(TypeError, match="must be a module-level class"):
         FunctionExec(Nested, "run")
@@ -50,7 +51,7 @@ def test_function_exec_rejects_nested_classes():
 def test_write_file(tmp_path:Path):
     path = tmp_path / "build" / "Dockerfile"
     with DependencyScope() as scope:
-        WriteFile(path, "FROM python\n", mode=0o600).run(scope)
+        WriteFile(path, "FROM python\n", mode=0o600).run(scope, Vars())
     assert path.read_text() == "FROM python\n"
     assert path.stat().st_mode & 0o777 == 0o600
 
@@ -59,10 +60,10 @@ def test_print_result_prints_the_content_as_is(capsys):
     content = 'CMD ["gunicorn", "[/app]"]\n'
     with DependencyScope() as scope:
         scope.load_all(PrintResult.NEEDS)
-        PrintResult(content).run(scope)
+        PrintResult(content).run(scope, Vars())
     assert capsys.readouterr().out == content
 
 
 def test_sys_exec_is_not_wired_yet():
     with DependencyScope() as scope, pytest.raises(NotImplementedError, match="isn't wired yet"):
-        SysExec(("docker", "build", ".")).run(scope)
+        SysExec(("docker", "build", ".")).run(scope, Vars())

@@ -7,7 +7,7 @@ class PrintResult(Exec):
 
     content: str
 
-    def run(self, scope: DependencyScope):
+    def run(self, scope: DependencyScope, vars: Vars):
         # Text, not str: rich would read "[...]" in the content as markup. print() adds the final newline itself,
         # so a content that already ends with one isn't followed by a blank line
         scope.get(TerminalDependency).result(Text(self.content.removesuffix("\n")))
@@ -20,5 +20,5 @@ class SysExec(Exec):
     argv: tuple[str, ...]
     cwd: PurePosixPath | None = None
 
-    def run(self, scope: DependencyScope):
+    def run(self, scope: DependencyScope, vars: Vars):
         raise NotImplementedError("SysExec isn't wired yet; local commands come with the first BuildWorkflow")

@@ -7,7 +7,7 @@ class WriteFile(Exec):
     content: str
     mode: int = 0o644
 
-    def run(self, scope: DependencyScope):
+    def run(self, scope: DependencyScope, vars: Vars):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(self.content)
         self.path.chmod(self.mode)

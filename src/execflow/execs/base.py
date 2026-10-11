@@ -9,6 +9,7 @@ from rich.text import Text
 
 from ..dependency import Dependency, DependencyScope
 from ..terminal import TerminalDependency
+from ..vars import Vars
 
 
 # a class as its import path in JSON, and back
@@ -25,7 +26,8 @@ class Status(StrEnum):
 class Exec:
     """A unit of work that a workflow runs. Execs are plain data, so a plan can be dumped to JSON.
 
-    NEEDS lists the dependencies that must be loaded before run(). The name defaults to the class name.
+    NEEDS lists the dependencies that must be loaded before run(). The name defaults to the class name. State for
+    later execs goes into `vars`, never onto the exec.
     """
 
     NEEDS: ClassVar[tuple[type[Dependency], ...]] = ()
@@ -34,8 +36,8 @@ class Exec:
     def name(self) -> str:
         return type(self).__name__
 
-    def run(self, scope: DependencyScope):
-        """Do the work with the dependencies in `scope`. Subclasses must override it."""
+    def run(self, scope: DependencyScope, vars: Vars):
+        """Do the work with the dependencies in `scope` and the values in `vars`. Subclasses must override it."""
         raise NotImplementedError()
 
     def dump(self) -> dict[str, Any]:

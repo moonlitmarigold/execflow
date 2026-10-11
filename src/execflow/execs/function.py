@@ -2,7 +2,7 @@ from .base import *
 
 @dataclass(frozen=True)
 class FunctionExec(Exec):
-    """Calls `owner.method(scope)`. The owner is stored as an import path, so the exec survives a JSON round trip."""
+    """Calls `owner.method(scope, vars)`. The owner is stored as an import path, so the exec survives a JSON round trip."""
 
     owner: ImportString[type]
     method: str
@@ -24,5 +24,5 @@ class FunctionExec(Exec):
     def name(self) -> str:
         return f"{self.owner.__qualname__}.{self.method}"
 
-    def run(self, scope: DependencyScope):
-        getattr(self.owner, self.method)(scope)
+    def run(self, scope: DependencyScope, vars: Vars):
+        getattr(self.owner, self.method)(scope, vars)
