@@ -2,6 +2,7 @@ import inspect
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, ClassVar
+from enum import StrEnum, auto
 
 from pydantic import ImportString, TypeAdapter
 from rich.text import Text
@@ -9,9 +10,16 @@ from rich.text import Text
 from ..dependency import Dependency, DependencyScope
 from ..terminal import TerminalDependency
 
+
 # a class as its import path in JSON, and back
 IMPORT_PATH = TypeAdapter(ImportString[type])
 
+class Status(StrEnum):
+    """How a check ended; a failed check marked `warning` ends as warning."""
+
+    success = auto()
+    failed = auto()
+    warning = auto()
 
 @dataclass(frozen=True)
 class Exec:

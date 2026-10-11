@@ -1,18 +1,10 @@
 from .base import *
 from typing import Callable, List
-from enum import StrEnum, auto
 import structlog
 from functools import cached_property
 from collections import Counter
 
 logger = structlog.get_logger(__name__)
-
-class Status(StrEnum):
-    """How a check ended; a failed check marked `warning` ends as warning."""
-
-    success = auto()
-    failed = auto()
-    warning = auto()
 
 
 @dataclass(frozen=True)
