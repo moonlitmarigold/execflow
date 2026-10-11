@@ -9,6 +9,8 @@ from ..vars import Vars
 
 
 class Engine(LogClass):
+    """Runs a plan: loads the data and connection dependencies of all its workflows into the run scope, then hands
+    the workflows, ordered by their workflow dependencies, to a runtime."""
 
     dependency_types = [
         "data_dependencies",
@@ -21,6 +23,7 @@ class Engine(LogClass):
         self.scope_dep = self.return_scope_dep(self.dependency_types)
 
     def return_scope_dep(self, _types:list):
+        """The dependencies listed under the `_types` attributes of every workflow, in plan order."""
         return list(
             chain.from_iterable([getattr(workflow, _type)
              for workflow, _type in product(
@@ -30,6 +33,7 @@ class Engine(LogClass):
     
     @staticmethod
     def return_runtime(*args):
+        """The runtime that runs the workflows, built from `args`: a SyncRuntime for now."""
         return SyncRuntime(*args)
 
     def __enter__(self):
@@ -39,6 +43,7 @@ class Engine(LogClass):
         pass
 
     def run(self):
+        """Load the workflows' dependencies into the scope, sort the workflows and run them in the runtime."""
         # 1. Get all deps from the workflows // load in the scope
         # 2. Resolve order (handeld by the deps)
         self.scope.load_all(self.scope_dep)

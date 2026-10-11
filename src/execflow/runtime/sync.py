@@ -20,6 +20,7 @@ class RuntimeResult:
 
 @dataclass(frozen=True)
 class WorkflowResult:
+    """The outcome of one workflow run: the result of each exec that ran, counted by status."""
 
     num_exec:int
     run_exec:int
@@ -35,6 +36,8 @@ class WorkflowResult:
 
 @dataclass
 class SyncRuntime(LogClass):
+    """Runs the ready workflows one after another in this thread and publishes the vars each one wrote to the run.
+    A workflow is marked done when its result counts as a success."""
 
     workflow_ids:TopologicalSorter[UUID]
     workflows:dict[UUID, Workflow]
@@ -49,6 +52,7 @@ class SyncRuntime(LogClass):
         pass
 
     def run(self):
+        """Run workflows as the sorter releases them, until none are left or there were more rounds than workflows."""
 
         # 1. Run the workflows in their respective order
         # 2. all execs (workflows for creating tmp dirs, etc. are in pre/post Exec)
@@ -85,6 +89,8 @@ class SyncRuntime(LogClass):
 # IDEA: Hooks inside a wrapped function to collect results automatically
 @dataclass
 class SyncWorkflowRuntime:
+    """Runs one workflow's execs in order when it is created, up to the first failed exec. `result` holds the
+    WorkflowResult and the vars layer the execs wrote to."""
 
     workflow:Workflow
     scope:DependencyScope
@@ -97,6 +103,7 @@ class SyncWorkflowRuntime:
         self.result =  self.run()
 
     def wrap_run(self, func):
+        """Wrap `func` so it runs on a new child layer of `vars` and returns a WorkflowResult with that layer."""
         @wraps(func)
         def wrapper():
             local = self.vars.child()
@@ -112,6 +119,7 @@ class SyncWorkflowRuntime:
         return wrapper
 
     def run(self, local:Vars):
+        """Run the workflow's execs with `local` until one fails; return the exec results and the number of execs."""
         execs = list(self.workflow)
         debug(execs)
         
@@ -126,6 +134,7 @@ class SyncWorkflowRuntime:
         return results, len(execs)
 
     def run_single_exec(self, _exec:Exec, local:Vars) -> ExecResult:
+        """Run `_exec` and return its result; an exception becomes a failed result instead of propagating."""
         res = ExecResult.success()
         try:
             _exec.run(self.scope, local)

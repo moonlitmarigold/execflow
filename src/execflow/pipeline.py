@@ -38,6 +38,7 @@ class Pipeline:
         return self
 
     def run(self):
+        """Log the built plan, then run it with an Engine on the run scope and vars."""
         divider("Plan built")
         self.logger.info("plan_built", plan=self.plan.dump())
 
