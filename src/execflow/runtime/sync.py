@@ -1,7 +1,5 @@
 from graphlib import TopologicalSorter
 
-from pygments.lexers import freefem
-
 from termlog import LogClass, debug, log_event, ContextEvent
 from uuid import UUID
 from functools import wraps, partial
@@ -27,14 +25,16 @@ class WorkflowResult:
     warning:int
 
     workflow:Workflow
-    pre_workflows:Optional["WorkflowResult"] = None
-    post_workflows:Optional["WorkflowResult"] = None
+    pre_workflows:Optional[list["WorkflowResult"]] = None
+    post_workflows:Optional[list["WorkflowResult"]] = None
 
     @property
     def is_success(self):
-        return (self.failed == 0 and
-                self.pre_workflows.is_success if self.pre_workflows is not None else True and
-                self.post_workflows.is_success if self.post_workflows is not None else True)
+        if self.pre_workflows and self.pre_workflows.failed != 0:
+            return False
+        if self.post_workflows and self.post_workflows != 0:
+            return False
+        return self.failed == 0
 
 
 @dataclass(frozen=True)
@@ -143,7 +143,7 @@ class SyncWorkflowRuntime(LogClass):
     def run(self, workflow:Workflow, local:Vars) -> WorkflowResult:
         """Run the workflow's execs with `local` until one fails; return the exec results and the number of execs."""
         pre, post = workflow.pre_exec, workflow.post_exec
-        pre_result = self.run(pre, local) if pre else None
+        pre_results = [self.run(_pre, local) if _pre else None for _pre in pre]
             
         
         execs = list(workflow)
@@ -153,14 +153,14 @@ class SyncWorkflowRuntime(LogClass):
             if result.status == Status.failed:
                 break
 
-        post_result = self.run(pre, local) if post else None
+        post_results =  [self.run(_post, local) if _post else None for _post in post]
 
         counter = Counter(r.status for r in results)
 
         return WorkflowResult(
             len(results), len(execs), results,
             counter[Status.failed], counter[Status.success], counter[Status.warning],
-            workflow, pre_result, post_result
+            workflow, pre_results, post_results
         )
 
     def run_single_exec(self, _exec:Exec, local:Vars) -> ExecResult:
