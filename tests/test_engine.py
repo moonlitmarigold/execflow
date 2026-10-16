@@ -1,6 +1,6 @@
 from execflow import Engine, Pipeline, ExecWorkflow, FunctionExec
 from execflow import DependencyScope, Vars
-from termlog import LogConfig, VerboseConsoleLogHandler, DebugLogHandler
+from termlog import LogConfig, VerboseConsoleLogHandler, FileLogHandler, FileMirrorLogHandler
 
 class Steps:
 
@@ -8,15 +8,17 @@ class Steps:
     def a(scope: DependencyScope, vars: Vars):
         print(1)
 
-class BaseLogging(LogConfig):
-
-    loggers = ("execflow",)
-    handlers = (
-        VerboseConsoleLogHandler,
-    )
 
 
-def test_engine():
+
+def test_engine(tmp_path):
+
+    class AppFileLog(FileLogHandler):
+        path = tmp_path / "logs" / "app.log"
+
+    class BaseLogging(LogConfig):
+        name = "execflow-tests"
+        handlers = (VerboseConsoleLogHandler, AppFileLog, FileMirrorLogHandler)
 
     BaseLogging.configure()
 

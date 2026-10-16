@@ -2,23 +2,19 @@ from graphlib import TopologicalSorter
 
 from pygments.lexers import freefem
 
-from termlog import LogClass, debug
+from termlog import LogClass, debug, log_event, ContextEvent
 from uuid import UUID
 from functools import wraps, partial
 from collections import Counter
+from typing import Optional
 
 from ..workflow import Workflow
 from ..dependency import DependencyScope
 from ..vars import Vars
 from ..execs import Exec, ExecResult, Status
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 
-@dataclass(frozen=True)
-class RuntimeResult:
-
-    ...
-
-@dataclass(frozen=True)
+@dataclass()
 class WorkflowResult:
     """The outcome of one workflow run: the result of each exec that ran, counted by status."""
 
@@ -30,9 +26,26 @@ class WorkflowResult:
     success:int
     warning:int
 
+    workflow:Workflow
+    pre_workflows:Optional["WorkflowResult"] = None
+    post_workflows:Optional["WorkflowResult"] = None
+
     @property
     def is_success(self):
-        return self.warning != 0
+        return (self.failed == 0 and
+                self.pre_workflows.is_success if self.pre_workflows is not None else True and
+                self.post_workflows.is_success if self.post_workflows is not None else True)
+
+
+@dataclass(frozen=True)
+class RuntimeResult:
+
+    num_workflows:int
+    workflow_results:list[WorkflowResult]
+
+    failed:int
+    success:int
+    warning:int
 
 @dataclass
 class SyncRuntime(LogClass):
@@ -43,7 +56,9 @@ class SyncRuntime(LogClass):
     workflows:dict[UUID, Workflow]
     scope:DependencyScope
     vars:Vars
-    
+
+    def __post_init__(self):
+        self.console_logger.info("Starting Runtime")
 
     def __enter__(self):
         return self
@@ -58,13 +73,14 @@ class SyncRuntime(LogClass):
         # 2. all execs (workflows for creating tmp dirs, etc. are in pre/post Exec)
         # 3. Run checks to confirm all working
         # 4. Save results
-
+        results = list()
         _iter = 0
         while self.workflow_ids.is_active():
             _iter +=1
 
             ready = self.workflow_ids.get_ready()
-            debug(ready)
+            debug(f"Iteration: {_iter}")
+            debug(f"Remaining Runs: {ready}")
             for _id in ready:
                 workflow = self.workflows[_id]
                 self.logger.info('One run')
@@ -77,18 +93,24 @@ class SyncRuntime(LogClass):
                 if res.is_success:
                     self.workflow_ids.done(_id)
                 else:
+                    self.console_logger.error(f"Workflow {res.workflow.id} has had an error")
+                    # Logic for dependent Workflows
                     pass
+
+                results.append(res)
+            if not ready:
+                break
                 
 
             if _iter > len(self.workflows):
-                debug("Broke")
+                debug("Broke due to long iter")
                 break
-                
+        return results
 
 
 # IDEA: Hooks inside a wrapped function to collect results automatically
 @dataclass
-class SyncWorkflowRuntime:
+class SyncWorkflowRuntime(LogClass):
     """Runs one workflow's execs in order when it is created, up to the first failed exec. `result` holds the
     WorkflowResult and the vars layer the execs wrote to."""
 
@@ -99,7 +121,7 @@ class SyncWorkflowRuntime:
     result:tuple[WorkflowResult, Vars] = None
 
     def __post_init__(self):
-        self.run = self.wrap_run(self.run)
+        self.run = self.log_context_to_file_wrapper(self.wrap_run(self.run))
         self.result =  self.run()
 
     def wrap_run(self, func):
@@ -107,31 +129,39 @@ class SyncWorkflowRuntime:
         @wraps(func)
         def wrapper():
             local = self.vars.child()
-            results, run_execs = func(local)
 
-            counter = Counter(r.status for r in results)
-            
-            return WorkflowResult(
-                len(results), run_execs, results,
-                counter[Status.failed], counter[Status.success], counter[Status.warning]
-            ), local
+            result = func(self.workflow, local)
+
+            ContextEvent.update({
+                **asdict(self.workflow), "result":asdict(result)
+            })
+
+            return result, local
 
         return wrapper
 
-    def run(self, local:Vars):
+    def run(self, workflow:Workflow, local:Vars) -> WorkflowResult:
         """Run the workflow's execs with `local` until one fails; return the exec results and the number of execs."""
-        execs = list(self.workflow)
-        debug(execs)
+        pre, post = workflow.pre_exec, workflow.post_exec
+        pre_result = self.run(pre, local) if pre else None
+            
         
-        results = list()
-        
+        execs = list(workflow)
+        results = []
         for _exec in execs:
-            result = self.run_single_exec(_exec, local)
-            results.append(result)
+            results.append(result := self.run_single_exec(_exec, local))
             if result.status == Status.failed:
                 break
-        
-        return results, len(execs)
+
+        post_result = self.run(pre, local) if post else None
+
+        counter = Counter(r.status for r in results)
+
+        return WorkflowResult(
+            len(results), len(execs), results,
+            counter[Status.failed], counter[Status.success], counter[Status.warning],
+            workflow, pre_result, post_result
+        )
 
     def run_single_exec(self, _exec:Exec, local:Vars) -> ExecResult:
         """Run `_exec` and return its result; an exception becomes a failed result instead of propagating."""
@@ -140,8 +170,7 @@ class SyncWorkflowRuntime:
             _exec.run(self.scope, local)
         except Exception as e:
             res = ExecResult.from_exception(e)
-        finally:
-            return res
+        return res
             
 
 

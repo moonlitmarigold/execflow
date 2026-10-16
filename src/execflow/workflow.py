@@ -31,6 +31,7 @@ class Workflow:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        #TODO: Add Dependencies of the pre/post-workflows to own dependencies
         pass
 
     def add(self, *execs: Exec) -> Self:
@@ -66,7 +67,7 @@ class Workflow:
         }
     
     def __iter__(self):
-        return chain.from_iterable(([x.__iter__ for x in self.pre_exec], self.execs, [x.__iter__ for x in self.post_exec]))
+        return chain.from_iterable([self.execs])
         
 
 
