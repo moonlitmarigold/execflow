@@ -6,9 +6,7 @@ class Steps:
 
     @staticmethod
     def a(scope: DependencyScope, vars: Vars):
-        print(1)
-
-
+        raise NotImplementedError()
 
 
 def test_engine(tmp_path):
@@ -28,5 +26,7 @@ def test_engine(tmp_path):
             _id = w1.id
         with pipeline.plan.new_workflow(ExecWorkflow) as w2:
             w2.after(w1)
+        with pipeline.plan.new_workflow(ExecWorkflow) as w3:
+            w3.pre_exec.append(w1)
 
         pipeline.run()

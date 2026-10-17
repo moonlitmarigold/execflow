@@ -16,32 +16,6 @@ from ..vars import Vars
 # a class as its import path in JSON, and back
 IMPORT_PATH = TypeAdapter(ImportString[type])
 
-class Status(StrEnum):
-    """How a check ended; a failed check marked `warning` ends as warning."""
-
-    success = auto()
-    failed = auto()
-    warning = auto()
-
-@dataclass(frozen=True)
-class ExecResult:
-    """How one exec ended: its status and, when it raised, the exception type and the formatted traceback."""
-
-    status: Status
-    exception: str | None
-    traceback: str | None
-
-    @classmethod
-    def from_exception(cls, exc: Exception):
-        """A failed result with the type and traceback of `exc`."""
-        snapshot = traceback.TracebackException.from_exception(exc)
-        return cls(Status.failed, snapshot.exc_type_str, "".join(snapshot.format()))
-
-    @classmethod
-    def success(cls):
-        """A successful result without an exception."""
-        return cls(Status.success, None, None)
-
 @dataclass(frozen=True)
 class Exec:
     """A unit of work that a workflow runs. Execs are plain data, so a plan can be dumped to JSON.
