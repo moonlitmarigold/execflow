@@ -19,4 +19,4 @@ class Plan:
 
     def dump(self) -> list[dict[str, Any]]:
         """The plan as JSON data, one entry per workflow."""
-        return [workflow.dump() for workflow in self.workflows.values()]
+        return [workflow.workflow_plan.dump() for workflow in self.workflows.values()]

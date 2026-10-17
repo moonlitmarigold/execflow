@@ -2,11 +2,14 @@ from dataclasses import dataclass, field
 from typing import Any, Self
 from uuid import UUID, uuid4
 from itertools import chain
+from functools import cached_property
 
 from pydantic import ImportString, TypeAdapter
 
-from .dependency import Dependency
-from .execs import IMPORT_PATH, Exec
+from execflow.dependency import Dependency
+from execflow.execs import IMPORT_PATH, Exec
+from .dataclasses import WorkflowPlan
+from ..execs import Checks, ExecCheck
 
 DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])
 
@@ -26,6 +29,17 @@ class Workflow:
 
     pre_exec:list[type["Workflow"]] = field(default_factory=list)
     post_exec:list[type["Workflow"]] = field(default_factory=list)
+    checks:list[ExecCheck] = field(default_factory=list)
+
+    @property
+    def workflow_plan(self) -> WorkflowPlan:
+        return WorkflowPlan(
+            self, self.id, self.data_dependencies, self.connection_dependencies, self.workflow_dependencies,
+            tuple([w.workflow_plan for w in self.pre_exec]),
+            tuple(self.execs),
+            self.checks,
+            tuple([w.workflow_plan for w in self.post_exec])
+        )
 
     def __enter__(self) -> Self:
         return self
