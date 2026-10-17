@@ -121,6 +121,8 @@ class SyncWorkflowRuntime(LogClass):
 
 
     def run_workflow(self, workflow:WorkflowPlan, local:Vars) -> WorkflowResult:
+        """Run the setup plans, every exec, the verify checks and the teardown plans with `local`, and count
+        the result."""
         debug(f"Executing Workflow Plan {workflow.id}")
         setup = tuple([self.run_workflow(w, local) for w in workflow.setup])
 

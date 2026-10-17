@@ -11,6 +11,8 @@ DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])
 
 @dataclass(frozen=True)
 class WorkflowPlan:
+    """A workflow resolved into what the runtime runs: setup workflows, execs, verify checks and teardown
+    workflows, with the workflow's dependencies."""
 
     workflow:Any
     id: UUID
@@ -24,6 +26,7 @@ class WorkflowPlan:
     teardown: tuple["WorkflowPlan", ...]
     
     def dump(self):
+        """The plan as JSON data with setup and teardown plans nested; execs and checks are placeholders."""
         return {
             "workflow": IMPORT_PATH.dump_python(type(self), mode="json"),
             "id": str(self.id),

@@ -33,6 +33,7 @@ class Workflow:
 
     @property
     def workflow_plan(self) -> WorkflowPlan:
+        """A new plan of this workflow, with the plans of its pre and post workflows as setup and teardown."""
         return WorkflowPlan(
             self, self.id, self.data_dependencies, self.connection_dependencies, self.workflow_dependencies,
             tuple([w.workflow_plan for w in self.pre_exec]),

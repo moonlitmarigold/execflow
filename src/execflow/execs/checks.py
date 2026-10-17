@@ -46,8 +46,10 @@ class InlineCheck(LogClass):
 
 @dataclass(frozen=True)
 class ExecCheck(FunctionExec):
+    """A check that calls `owner.method(scope, vars)`: a truthy return succeeds, a falsy return or a raise fails."""
 
     def run(self, scope: DependencyScope, vars: Vars):
+        """Run the check and return its result; an exception becomes a failed result instead of propagating."""
         try:
             res = getattr(self.owner, self.method)(scope, vars)
             return SingleCheckResult.success(self.name) if res else SingleCheckResult.failed(self.func_name)
@@ -61,7 +63,7 @@ class Checks:
     checks:tuple[InlineCheck|ExecCheck]
     
     def __call__(self, **kwargs):
-        
+        """Run every check with `kwargs` and count the results by status."""
         results = [c(**kwargs) for c in self.checks]
         multi_check_result = MultiCheckResult.count(self.checks, results)
         debug(f"Passed {multi_check_result.success}/{multi_check_result.num}")
