@@ -1,8 +1,16 @@
 from dataclasses import dataclass
+from datetime import datetime
+from typing import TYPE_CHECKING
+from functools import cached_property
 
-from .base import StatusCount, SingleStatus
+from .base import StatusCount, SingleStatus, Status
 from .exec import ExecResult
 from .checks import MultiCheckResult
+from ..execs.base import IMPORT_PATH
+
+# only for the annotations: execflow.workflow imports execs, which import the results
+if TYPE_CHECKING:
+    from ..workflow import WorkflowPlan
 
 @dataclass(frozen=True)
 class WorkflowResult(StatusCount):
@@ -11,29 +19,66 @@ class WorkflowResult(StatusCount):
 
     result_name = "WorkflowResult"
 
+    workflow_plan:"WorkflowPlan"
+    started_at:datetime
+    duration_ms:float
+
     setup_results:tuple["WorkflowResult", ...]
     exec_results:tuple[ExecResult, ...]
     verify_results:MultiCheckResult
     teardown:tuple["WorkflowResult", ...]
+    is_skipped:bool
 
     @classmethod
-    def count(cls, _execs:list|tuple, setup_results:tuple["WorkflowResult"], exec_results:tuple[SingleStatus], verify_results:MultiCheckResult, teardown:tuple["WorkflowResult"]):
+    def count(
+        cls, _execs:list|tuple, setup_results:tuple["WorkflowResult"], exec_results:tuple[SingleStatus],
+        verify_results:MultiCheckResult, teardown:tuple["WorkflowResult"], workflow_plan:"WorkflowPlan",
+        started_at:datetime, duration_ms:float
+    ):
         """Count `exec_results` by status, with `num` set to the number of `_execs`. Setup, verify and teardown
         results are kept but not counted."""
         _cls = StatusCount.count(_execs, exec_results)
 
+        status_count = {
+            str(s): getattr(_cls, str(s)) +
+                    sum([getattr(setup, str(s)) for setup in setup_results]) +
+                    getattr(verify_results, str(s)) +
+                    sum([getattr(tear, str(s)) for tear in teardown])
+
+            for s in Status
+        }
+
         return cls(**{
-            **_cls.dump(False),
+            **status_count,
+            "num": workflow_plan.full_len,
             "setup_results":setup_results, "exec_results":exec_results,
-            "verify_results":verify_results, "teardown":teardown
+            "verify_results":verify_results, "teardown":teardown,
+            "workflow_plan":workflow_plan, "started_at":started_at, "duration_ms":duration_ms,
+            "is_skipped":False
         })
 
     def dump(self, _super:bool=True):
         """The result as JSON data, with the nested results dumped too."""
         return {
             **super().dump(),
+            "workflow_id": str(self.workflow_plan.id),
+            "workflow": IMPORT_PATH.dump_python(type(self.workflow_plan.workflow), mode="json"),
+            "ok": self.ok,
+            "started_at": self.started_at.isoformat(),
+            "duration_ms": self.duration_ms,
             "setup_results": [x.dump() for x in self.setup_results],
             "exec_results": [x.dump() for x in self.exec_results],
             "verify_results": self.verify_results.dump(),
             "teardown": [x.dump() for x in self.teardown],
+            "status":self.status,
         }
+
+    @property
+    def status(self):
+        if self.is_skipped:
+            return Status.skipped
+        if self.failed != 0:
+            return Status.failed
+        return Status.success
+
+#class RuntimeResult():

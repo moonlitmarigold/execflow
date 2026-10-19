@@ -58,7 +58,8 @@ class Engine(LogClass):
         debug(workflows)
 
         # 4. Run (a)sync all the workflows (threads and mp later) -> Config
-        with self.return_runtime(workflows, self.workflows, self.scope, self.vars) as runtime:
+        workflow_plan = {_id:w.workflow_plan for _id, w in self.workflows.items()}
+        with self.return_runtime(workflows, workflow_plan, self.scope, self.vars) as runtime:
             runtime.run()
 
         # 5. Exit
