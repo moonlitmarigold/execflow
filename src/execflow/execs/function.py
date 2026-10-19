@@ -21,7 +21,7 @@ class FunctionExec(Exec):
             )
 
     @property
-    def name(self) -> str:
+    def exec_name(self) -> str:
         return f"{self.owner.__qualname__}.{self.method}"
 
     def run(self, scope: DependencyScope, vars: Vars):

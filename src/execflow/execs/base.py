@@ -20,14 +20,14 @@ IMPORT_PATH = TypeAdapter(ImportString[type])
 class Exec:
     """A unit of work that a workflow runs. Execs are plain data, so a plan can be dumped to JSON.
 
-    NEEDS lists the dependencies that must be loaded before run(). The name defaults to the class name. State for
+    NEEDS lists the dependencies that must be loaded before run(). `exec_name` defaults to the class name. State for
     later execs goes into `vars`, never onto the exec.
     """
 
     NEEDS: ClassVar[tuple[type[Dependency], ...]] = ()
 
     @property
-    def name(self) -> str:
+    def exec_name(self) -> str:
         return type(self).__name__
 
     def run(self, scope: DependencyScope, vars: Vars):
@@ -35,6 +35,6 @@ class Exec:
         raise NotImplementedError()
 
     def dump(self) -> dict[str, Any]:
-        """The exec as JSON data: its class as an import path under "exec", then its own fields."""
+        """The exec as JSON data: its class as an import path under "exec", its `exec_name`, then its own fields."""
         fields = TypeAdapter(type(self)).dump_python(self, mode="json")
-        return {"exec": IMPORT_PATH.dump_python(type(self), mode="json"), **fields}
+        return {"exec": IMPORT_PATH.dump_python(type(self), mode="json"), "exec_name": self.exec_name, **fields}

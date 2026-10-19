@@ -30,7 +30,8 @@ def test_function_exec_round_trips_through_json():
 
     assert adapter.validate_json(raw) == exec_
     assert exec_.dump() == {
-        "exec": "execflow.execs.FunctionExec", "owner": "execflow.terminal.TerminalDependency", "method": "load",
+        "exec": "execflow.execs.function.FunctionExec", "exec_name": "TerminalDependency.load",
+        "owner": "execflow.terminal.TerminalDependency", "method": "load",
     }
 
 
@@ -67,3 +68,17 @@ def test_print_result_prints_the_content_as_is(capsys):
 def test_sys_exec_is_not_wired_yet():
     with DependencyScope() as scope, pytest.raises(NotImplementedError, match="isn't wired yet"):
         SysExec(("docker", "build", ".")).run(scope, Vars())
+
+
+def test_exec_name_defaults_to_the_class_name():
+    assert PrintResult("hi").exec_name == "PrintResult"
+
+
+def test_function_exec_name_is_owner_and_method():
+    assert FunctionExec(Owner, "record").exec_name == "Owner.record"
+
+
+def test_dump_includes_the_exec_name():
+    assert PrintResult("hi").dump() == {
+        "exec": "execflow.execs.extra.PrintResult", "exec_name": "PrintResult", "content": "hi",
+    }

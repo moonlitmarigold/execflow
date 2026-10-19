@@ -27,6 +27,7 @@ def test_select_exec_dumps_its_key_and_question():
     exec_ = SelectExec(Servers, "names", key="server", question="Server?")
     assert exec_.dump() == {
         "exec": "execflow.execs.select.SelectExec",
+        "exec_name": "Servers.names",
         "owner": f"{Servers.__module__}.Servers",
         "method": "names",
         "key": "server",

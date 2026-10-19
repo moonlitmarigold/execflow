@@ -28,19 +28,19 @@ class InlineCheck(LogClass):
             if arg not in kwargs:
                 self.console_logger.warning(f"Inline Check: Given Argument '{arg}' is not in kwargs ({kwargs})")
                 debug(f"Inline Check: Given Argument '{arg}' is not in kwargs ({kwargs})")
-                return SingleCheckResult.failed(self.func_name)
+                return SingleCheckResult.failed(self.exec_name)
         # Run the Check function // predefine some
         # Return Check Result
         try:
             res = self.func(**kwargs)
-            return SingleCheckResult.success(self.func_name) if res else SingleCheckResult.failed(self.func_name)
+            return SingleCheckResult.success(self.exec_name) if res else SingleCheckResult.failed(self.exec_name)
         except Exception as exe:
             error()
-            return SingleCheckResult.from_exception(self.func_name, exe)
+            return SingleCheckResult.from_exception(self.exec_name, exe)
 
     @cached_property
-    def func_name(self):
-        """The check's name: the `name` attribute of `func` if it has one, else its repr."""
+    def exec_name(self) -> str:
+        """The check's name: the `__qualname__` of `func` if it has one, else its repr."""
         return getattr(self.func, "__qualname__", repr(self.func))
 
 
@@ -52,9 +52,9 @@ class ExecCheck(FunctionExec):
         """Run the check and return its result; an exception becomes a failed result instead of propagating."""
         try:
             res = getattr(self.owner, self.method)(scope, vars)
-            return SingleCheckResult.success(self.name) if res else SingleCheckResult.failed(self.func_name)
+            return SingleCheckResult.success(self.exec_name) if res else SingleCheckResult.failed(self.exec_name)
         except Exception as exe:
-            return SingleCheckResult.from_exception(self.name, exe)
+            return SingleCheckResult.from_exception(self.exec_name, exe)
 
 
 @dataclass(frozen=True)

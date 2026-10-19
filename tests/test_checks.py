@@ -1,5 +1,6 @@
 import pytest
-from execflow.execs.checks import Checks, InlineCheck
+from execflow import DependencyScope, Vars
+from execflow.execs.checks import Checks, ExecCheck, InlineCheck
 from execflow.results.base import Status
 from execflow.results.checks import SingleCheckResult, MultiCheckResult
 
@@ -115,3 +116,31 @@ def test_results():
 
     print(checks(num=3).dump())
     print(checks(num=2).dump())
+
+
+class Disk:
+
+    @staticmethod
+    def mounted(scope, vars):
+        return vars["mounted"]
+
+
+def test_exec_check_result_uses_the_exec_name():
+    vars = Vars()
+    vars["mounted"] = False
+    with DependencyScope() as scope:
+        failed = ExecCheck(Disk, "mounted").run(scope, vars)
+        vars["mounted"] = True
+        success = ExecCheck(Disk, "mounted").run(scope, vars)
+
+    assert (failed.name, failed.status, failed.exception) == ("Disk.mounted", Status.failed, None)
+    assert (success.name, success.status) == ("Disk.mounted", Status.success)
+
+
+def test_exec_check_dump_includes_the_exec_name():
+    assert ExecCheck(Disk, "mounted").dump() == {
+        "exec": "execflow.execs.checks.ExecCheck",
+        "exec_name": "Disk.mounted",
+        "owner": f"{__name__}.Disk",
+        "method": "mounted",
+    }
