@@ -77,7 +77,7 @@ class StatusCount(BaseResult):
     @property
     def ok(self):
         """True when no result failed."""
-        return self.failed == 0
+        return self.failed == 0 and self.skipped == 0
     
 @dataclass(frozen=True)
 class ExceptionResult(BaseResult):
@@ -95,3 +95,13 @@ class ExceptionResult(BaseResult):
     def dump(self, _super:bool=True):
         """The exception type and traceback as JSON data."""
         return {**super().dump(_super), "exception":self.exception, "traceback":self.traceback}
+
+
+@dataclass(frozen=True)
+class ResultOfStatusCount(BaseResult):
+
+    result_name = "ResultOfStatusCount"
+
+    @classmethod
+    def count(cls):
+        ...
