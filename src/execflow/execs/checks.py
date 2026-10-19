@@ -43,6 +43,23 @@ class InlineCheck(LogClass):
         """The check's name: the `__qualname__` of `func` if it has one, else its repr."""
         return getattr(self.func, "__qualname__", repr(self.func))
 
+    def dump(self) -> dict[str, Any]:
+        """The check as JSON data; `func` and `on_error` are dumped as their names only, so it can't be loaded back."""
+        return {
+            "exec": IMPORT_PATH.dump_python(type(self), mode="json"),
+            "exec_name": self.exec_name,
+            "args": list(self.args),
+            "func": self._callable_path(self.func),
+            "on_error": self._callable_path(self.on_error) if self.on_error else None,
+        }
+
+    @staticmethod
+    def _callable_path(func: Callable) -> str:
+        qualname = getattr(func, "__qualname__", None)
+        if qualname is None:
+            return repr(func)
+        return f"{func.__module__}.{qualname}"
+
 
 @dataclass(frozen=True)
 class ExecCheck(FunctionExec):

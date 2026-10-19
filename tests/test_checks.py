@@ -125,6 +125,20 @@ class Disk:
         return vars["mounted"]
 
 
+def test_inline_check_dumps_its_func_by_name():
+    assert InlineCheck(["path"], path_exists, ignore).dump() == {
+        "exec": "execflow.execs.checks.InlineCheck",
+        "exec_name": "path_exists",
+        "args": ["path"],
+        "func": f"{__name__}.path_exists",
+        "on_error": f"{__name__}.ignore",
+    }
+
+
+def test_inline_check_dump_without_on_error():
+    assert InlineCheck(["path"], path_exists).dump()["on_error"] is None
+
+
 def test_exec_check_result_uses_the_exec_name():
     vars = Vars()
     vars["mounted"] = False
