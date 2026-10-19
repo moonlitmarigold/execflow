@@ -75,3 +75,10 @@ def test_plan_dump_uses_import_paths():
         "workflow_dependencies": [],
         "execs": [{"exec": "execflow.execs.PrintResult", "content": "hi"}],
     }]
+
+
+def test_plan_dump_includes_each_exec_dump():
+    plan = Plan()
+    plan.new_workflow(FileWorkflow).add(PrintResult("hi"))
+
+    assert plan.dump()[0]["exec"] == [PrintResult("hi").dump()]
