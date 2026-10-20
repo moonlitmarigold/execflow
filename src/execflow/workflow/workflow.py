@@ -45,8 +45,17 @@ class Workflow:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        #TODO: Add Dependencies of the pre/post-workflows to own dependencies
-        pass
+        self.add_sub_dependencies()
+
+    def add_sub_dependencies(self):
+        """Add the data and connection dependencies of the pre and post workflows, and of theirs, to this
+        workflow's own, each once, so the engine loads them with this workflow."""
+        for workflow in (*self.pre_exec, *self.post_exec):
+            workflow.add_sub_dependencies()
+            self.data_dependencies = list(dict.fromkeys([*self.data_dependencies, *workflow.data_dependencies]))
+            self.connection_dependencies = list(
+                dict.fromkeys([*self.connection_dependencies, *workflow.connection_dependencies])
+            )
 
     def add(self, *execs: Exec) -> Self:
         for exec_ in execs:
