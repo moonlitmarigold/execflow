@@ -3,6 +3,7 @@ from datetime import datetime
 from execflow import DependencyScope, ExecWorkflow, FunctionExec, Vars
 from execflow.results import Status
 from execflow.runtime.sync import SyncWorkflowRuntime
+from termlog import ProgressDisplay
 
 
 class Steps:
@@ -17,8 +18,9 @@ class Steps:
 
 
 def run(workflow: ExecWorkflow):
-    with DependencyScope() as scope:
-        result, _ = SyncWorkflowRuntime(workflow, workflow.workflow_plan, scope, Vars()).result
+    plan = workflow.workflow_plan
+    with DependencyScope() as scope, ProgressDisplay() as display:
+        result, _ = SyncWorkflowRuntime(plan, display.add(str(plan.id), plan.full_len), scope, Vars()).result
     return result
 
 

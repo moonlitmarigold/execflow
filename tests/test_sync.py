@@ -55,6 +55,9 @@ def test_sync_workflow():
         w4.add(FunctionExec(TestMethods, "working_static"))
         w4.post_exec.append(w1)
 
+    with plan.new_workflow(ExecWorkflow) as w5:
+        w5.add(FunctionExec(TestMethods, "working_static"))
+
     vars = Vars()
 
     with ProgressDisplay() as display:
@@ -103,4 +106,59 @@ def test_sync_workflow():
 
         _print(result.dump())
 
+        assert result.num == 4
+        assert result.success == 4
+        assert result.setup_results[0].success == 1
+        assert result.teardown[0].success == 1
+        assert result.status == Status.success
+
+        result = WorkflowResult.mark_skipped(w5.workflow_plan)
+
+        _print(result.dump())
+
+        assert result.status == Status.skipped
+        assert result.setup_results == ()
+        assert result.exec_results == ()
+        assert result.skipped == 0
+
 def test_sync_runtime():
+    plan = Plan()
+
+    with plan.new_workflow(ExecWorkflow) as w1:
+        w1.add(FunctionExec(TestMethods, "working_static"))
+    with plan.new_workflow(ExecWorkflow) as w2:
+        w2.add(FunctionExec(TestMethods, "failing_static"))
+
+    with plan.new_workflow(ExecWorkflow) as w3:
+        w3.pre_exec.append(w2)
+        w3.add(FunctionExec(TestMethods, "working_class_method"))
+        w3.add(FunctionExec(TestMethods, "working_class_method"))
+        w3.add(FunctionExec(TestMethods, "working_class_method"))
+        w3.after(w2)
+
+    with plan.new_workflow(ExecWorkflow) as w4:
+        w4.pre_exec.append(w1)
+        w4.add(FunctionExec(TestMethods, "working_class_method"))
+        w4.add(FunctionExec(TestMethods, "working_static"))
+        w4.post_exec.append(w1)
+        w4.after(w3)
+
+    with plan.new_workflow(ExecWorkflow) as w5:
+        w5.after(w1)
+        w5.add(FunctionExec(TestMethods, "failing_static"))
+
+    graph = {_id: w.workflow_dependencies for _id, w in plan.workflows.items()}
+    workflows = TopologicalSorter(graph)
+    workflows.prepare()
+    vars = Vars()
+    workflow_plan = {_id: w.workflow_plan for _id, w in plan.workflows.items()}
+
+    with SyncRuntime(workflows, workflow_plan, None, vars) as runtime:
+        result = runtime.run()
+    _print(result.dump())
+
+    assert result.skipped == 2
+    assert result.failed == 2
+    assert result.success == 1
+
+    assert len(result.workflow_results) == 5

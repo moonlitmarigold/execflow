@@ -2,7 +2,6 @@ from enum import StrEnum, auto
 from dataclasses import dataclass
 from collections import Counter
 import traceback
-from symtable import Class
 from typing import ClassVar
 
 
@@ -13,6 +12,7 @@ class Status(StrEnum):
     failed = auto()
     warning = auto()
     skipped = auto()
+    queued = auto()
 
 @dataclass(frozen=True)
 class BaseResult:
@@ -49,6 +49,7 @@ class StatusCount(BaseResult):
     failed:int
     warning:int
     skipped:int
+    queued:int
     num:int
     
     @classmethod
@@ -60,6 +61,7 @@ class StatusCount(BaseResult):
             counts[Status.failed],
             counts[Status.warning],
             counts[Status.skipped],
+            counts[Status.queued],
             len(_execs)
         )
     
@@ -71,6 +73,7 @@ class StatusCount(BaseResult):
             "failed":self.failed,
             "warning":self.warning,
             "skipped":self.skipped,
+            "queued":self.queued,
             "num":self.num
         }
 
@@ -95,13 +98,3 @@ class ExceptionResult(BaseResult):
     def dump(self, _super:bool=True):
         """The exception type and traceback as JSON data."""
         return {**super().dump(_super), "exception":self.exception, "traceback":self.traceback}
-
-
-@dataclass(frozen=True)
-class ResultOfStatusCount(BaseResult):
-
-    result_name = "ResultOfStatusCount"
-
-    @classmethod
-    def count(cls):
-        ...

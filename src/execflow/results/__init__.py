@@ -1,4 +1,4 @@
 from .base import *
 from .checks import SingleCheckResult, MultiCheckResult
 from .exec import ExecResult, MultiExecResult
-from .workflow import WorkflowResult
+from .workflow import WorkflowResult, RuntimeResult

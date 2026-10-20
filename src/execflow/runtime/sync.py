@@ -2,29 +2,17 @@ import time
 from datetime import UTC, datetime
 from graphlib import TopologicalSorter
 
-from termlog import LogClass, debug, log_event, ContextEvent, ProgressDisplay, ProgressBar
+from termlog import LogClass, debug, ContextEvent, ProgressDisplay, ProgressBar
 from uuid import UUID
-from functools import wraps, partial
-from collections import Counter
-from typing import Optional
+from functools import wraps
 
-from ..workflow import Workflow, WorkflowPlan
+from ..workflow import WorkflowPlan
 from ..dependency import DependencyScope
 from ..vars import Vars
 from ..execs import Exec, ExecCheck
-from ..results import Status, ExecResult, WorkflowResult, SingleCheckResult, MultiCheckResult
-from dataclasses import dataclass, asdict
+from ..results import Status, ExecResult, WorkflowResult, SingleCheckResult, MultiCheckResult, RuntimeResult
+from dataclasses import dataclass
 
-
-@dataclass(frozen=True)
-class RuntimeResult:
-
-    num_workflows:int
-    workflow_results:list[WorkflowResult]
-
-    failed:int
-    success:int
-    warning:int
 
 @dataclass
 class SyncRuntime(LogClass):
@@ -54,42 +42,48 @@ class SyncRuntime(LogClass):
         # 3. Run checks to confirm all working
         # 4. Save results
         results = list()
+        workflow_states = {_id: Status.queued for _id, w in self.workflows.items()}
+
         _iter = 0
         with ProgressDisplay() as display:
             self.console_logger.info(f"Starting with {len(self.workflows)} Workflows")
 
             # Add all the bars
             bars = {_id: display.add(str(w.id), w.full_len) for _id, w in self.workflows.items()}
-
             while self.workflow_ids.is_active():
                 _iter +=1
 
                 ready = self.workflow_ids.get_ready()
                 debug(f"Iteration: {_iter}")
-                debug(f"Remaining Runs: {ready}")
+                debug(f"Current Runs: {ready}")
                 for _id in ready:
                     workflow_plan = self.workflows[_id]
-
-                    res, local = SyncWorkflowRuntime(
-                        workflow_plan, bars[_id], self.scope, self.vars.child()
-                    ).result
-
-                    self.vars.publish(local)
-                    if res.ok:
-                        self.workflow_ids.done(_id)
+                    if self.is_dependency_failed(workflow_states, workflow_plan):
+                        res = WorkflowResult.mark_skipped(workflow_plan)
+                        self.console_logger.error(f"Workflow {_id} has been skipped due to error in workflow-dependencies")
+                        bars[_id].status(Status.skipped)
                     else:
-                        self.console_logger.error(f"Workflow {res.workflow_plan.id} has had an error")
-                        # Logic for dependent Workflows
-                        pass
+                        res, local = SyncWorkflowRuntime(
+                            workflow_plan, bars[_id], self.scope, self.vars
+                        ).result
 
+
+                        if not res.ok:
+                            self.console_logger.error(f"Workflow {_id} has had an error")
+                        else:
+                            self.vars.publish(local)
+
+                    self.workflow_ids.done(_id)
+                    workflow_states[workflow_plan.id] = res.status
                     results.append(res)
-                if not ready:
-                    break
+        return RuntimeResult.count(self.workflows.values(), results)
 
-                if _iter > len(self.workflows):
-                    debug("Broke due to long iter")
-                    break
-        return results
+    @staticmethod
+    def is_dependency_failed(workflow_states:dict[UUID, Status], workflow_plan:WorkflowPlan):
+        for dep_workflow in workflow_plan.workflow_dependencies:
+            if workflow_states[dep_workflow] in (Status.failed, Status.skipped):
+                return True
+        return False
 
 
 @dataclass
@@ -97,7 +91,6 @@ class SyncWorkflowRuntime(LogClass):
     """Runs one workflow's execs in order when it is created, up to the first failed exec. `result` holds the
     WorkflowResult and the vars layer the execs wrote to."""
 
-    #workflow:Workflow
     workflow_plan:WorkflowPlan
     bar:ProgressBar
     scope:DependencyScope
@@ -145,10 +138,16 @@ class SyncWorkflowRuntime(LogClass):
                 for _exec in workflow.exec
             ])
         else:
-            _execs = tuple([
-                self.run_single_exec(_exec, local)
-                for _exec in workflow.exec
-            ])
+            _execs = []
+            for i, _exec in enumerate(workflow.exec):
+                single_result = self.run_single_exec(_exec, local)
+
+                _execs.append(single_result)
+                if single_result.status == Status.failed and i != len(workflow.exec) - 1:
+                    _execs.extend([
+                        self.return_skipped(_exec)
+                        for _exec in workflow.exec[i+1:]
+                    ])
 
         #Verify and teardown
         verify = MultiCheckResult.count(
@@ -165,8 +164,8 @@ class SyncWorkflowRuntime(LogClass):
 
     def run_single_exec(self, _exec:Exec, local:Vars) -> ExecResult:
         """Run `_exec` and return its result; an exception becomes a failed result instead of propagating."""
-        self.bar.started(_exec.exec_name)
         try:
+            self.bar.started(_exec.exec_name)
             _exec.run(self.scope, local)
             self.bar.finished(_exec.exec_name)
             return ExecResult.success(_exec.exec_name)
