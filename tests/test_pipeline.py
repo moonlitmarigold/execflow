@@ -68,12 +68,16 @@ def test_plan_dump_uses_import_paths():
     workflow = plan.new_workflow(FileWorkflow).add_data(TerminalDependency).add(PrintResult("hi"))
 
     assert plan.dump() == [{
-        "workflow": "execflow.workflow.FileWorkflow",
+        "workflow": "execflow.workflow.workflow.FileWorkflow",
         "id": str(workflow.id),
         "data_dependencies": ["execflow.terminal.TerminalDependency"],
         "connection_dependencies": [],
         "workflow_dependencies": [],
-        "execs": [{"exec": "execflow.execs.PrintResult", "content": "hi"}],
+        "full_len": 1,
+        "setup": [],
+        "exec": [{"exec": "execflow.execs.extra.PrintResult", "exec_name": "PrintResult", "content": "hi"}],
+        "verify": [],
+        "teardown": [],
     }]
 
 
