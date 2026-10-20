@@ -7,6 +7,8 @@ from execflow.execs import FunctionExec
 from termlog import ProgressBar, ProgressDisplay
 import json
 
+import pytest
+
 class TestMethods:
 
     class_var:ClassVar[str] = "class_var"
@@ -120,6 +122,10 @@ def test_sync_workflow():
         assert result.setup_results == ()
         assert result.exec_results == ()
         assert result.skipped == 0
+
+def test_adding_a_non_exec_raises():
+    with pytest.raises(TypeError, match="not an Exec"):
+        ExecWorkflow().add(TestMethods, "working_static")
 
 def test_sync_runtime():
     plan = Plan()

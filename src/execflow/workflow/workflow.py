@@ -2,14 +2,13 @@ from dataclasses import dataclass, field
 from typing import Any, Self
 from uuid import UUID, uuid4
 from itertools import chain
-from functools import cached_property
 
 from pydantic import ImportString, TypeAdapter
 
 from execflow.dependency import Dependency
 from execflow.execs import IMPORT_PATH, Exec
 from .dataclasses import WorkflowPlan
-from ..execs import Checks, ExecCheck
+from ..execs import ExecCheck
 
 DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])
 
@@ -27,8 +26,8 @@ class Workflow:
     connection_dependencies: list[type[Dependency]] = field(default_factory=list)
     workflow_dependencies: list[UUID] = field(default_factory=list)
 
-    pre_exec:list[type["Workflow"]] = field(default_factory=list)
-    post_exec:list[type["Workflow"]] = field(default_factory=list)
+    pre_exec:list["Workflow"] = field(default_factory=list)
+    post_exec:list["Workflow"] = field(default_factory=list)
     checks:list[ExecCheck] = field(default_factory=list)
 
     @property
@@ -50,6 +49,9 @@ class Workflow:
         pass
 
     def add(self, *execs: Exec) -> Self:
+        for exec_ in execs:
+            if not isinstance(exec_, Exec):
+                raise TypeError(f"{exec_!r} is not an Exec, e.g. wrap a method in FunctionExec(owner, method)")
         self.execs.extend(execs)
         return self
 
