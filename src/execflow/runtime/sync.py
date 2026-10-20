@@ -80,6 +80,7 @@ class SyncRuntime(LogClass):
 
     @staticmethod
     def is_dependency_failed(workflow_states:dict[UUID, Status], workflow_plan:WorkflowPlan):
+        """Whether a workflow this one runs after failed or was skipped."""
         for dep_workflow in workflow_plan.workflow_dependencies:
             if workflow_states[dep_workflow] in (Status.failed, Status.skipped):
                 return True
@@ -184,6 +185,7 @@ class SyncWorkflowRuntime(LogClass):
         return result
 
     def return_skipped(self, _exec:Exec):
+        """Mark `_exec` skipped on the progress bar and return its skipped result."""
         self.bar.skipped(_exec.exec_name)
         return ExecResult.skipped(_exec.exec_name)
 

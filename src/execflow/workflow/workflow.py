@@ -58,6 +58,11 @@ class Workflow:
             )
 
     def add(self, *execs: Exec) -> Self:
+        """Append `execs` to run in order.
+
+        Raises:
+            TypeError: If one of them is not an Exec.
+        """
         for exec_ in execs:
             if not isinstance(exec_, Exec):
                 raise TypeError(f"{exec_!r} is not an Exec, e.g. wrap a method in FunctionExec(owner, method)")
@@ -65,14 +70,17 @@ class Workflow:
         return self
 
     def add_data(self, *deps: type[Dependency]) -> Self:
+        """Append data dependencies the engine loads before this workflow runs."""
         self.data_dependencies.extend(deps)
         return self
 
     def add_connection(self, *deps: type[Dependency]) -> Self:
+        """Append connection dependencies the engine loads before this workflow runs."""
         self.connection_dependencies.extend(deps)
         return self
 
     def after(self, *workflows: "Workflow") -> Self:
+        """Run this workflow only after `workflows` are done, so it sees the vars they wrote."""
         self.workflow_dependencies.extend(workflow.id for workflow in workflows)
         return self
 

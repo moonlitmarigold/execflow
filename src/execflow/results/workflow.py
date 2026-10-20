@@ -59,7 +59,7 @@ class WorkflowResult(StatusCount):
 
     @classmethod
     def mark_skipped(cls, workflow_plan:"WorkflowPlan"):
-
+        """The result of a workflow that never ran: all `full_len` of its steps count as skipped."""
         return cls(
             0, 0, 0, workflow_plan.full_len, 0, workflow_plan.full_len,
             workflow_plan,
@@ -86,12 +86,14 @@ class WorkflowResult(StatusCount):
 
     @property
     def ok(self):
+        """False for a skipped workflow, otherwise as counted."""
         if self.is_skipped:
             return False
         return super().ok
 
     @property
     def status(self):
+        """`skipped` if the workflow never ran, `failed` if anything in it failed, else `success`."""
         if self.is_skipped:
             return Status.skipped
         if self.failed != 0:
@@ -100,6 +102,7 @@ class WorkflowResult(StatusCount):
 
 @dataclass(frozen=True)
 class RuntimeResult(StatusCount):
+    """The outcome of one runtime run: workflow status counts and each workflow's result."""
 
     result_name = "RuntimeResult"
 
@@ -107,6 +110,7 @@ class RuntimeResult(StatusCount):
 
     @classmethod
     def count(cls, _execs:list|tuple, results:list[WorkflowResult]):
+        """Count the workflow `results` by status, with `num` set to the number of planned workflows `_execs`."""
         _cls = StatusCount.count(_execs, results)
 
         return cls(
@@ -117,6 +121,7 @@ class RuntimeResult(StatusCount):
         )
 
     def dump(self, _super:bool=True):
+        """The result as JSON data, with each workflow result dumped too."""
         return {
             **super().dump(),
             "workflow_results":[w.dump() for w in self.workflow_results]
