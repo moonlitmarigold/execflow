@@ -1,3 +1,5 @@
+"""The terminal dependency that execs print messages and results through."""
+
 from rich.console import Console, RenderableType
 from termlog import Terminal
 
@@ -5,7 +7,12 @@ from .dependency import Dependency, DependencyScope
 
 
 class TerminalDependency(Dependency):
-    """Terminal output for execs: messages go to stderr right away, results to stdout when the run exits."""
+    """Terminal output for execs: messages go to stderr right away, results to stdout when the run exits.
+
+    Attributes:
+        output: The console that `exit()` prints the results to.
+        results: The renderables queued by `result()`, in order.
+    """
 
     def __init__(self, output:Console):
         self.output = output
@@ -17,11 +24,11 @@ class TerminalDependency(Dependency):
         return cls(Console(soft_wrap=True))
 
     def print(self, *renderables:RenderableType):
-        """Show `renderables` on the shared stderr console now."""
+        """Shows `renderables` on the shared stderr console now."""
         Terminal.console.print(*renderables)
 
     def result(self, *renderables:RenderableType):
-        """Queue `renderables` for stdout; exit() prints them in order."""
+        """Queues `renderables` for stdout; `exit()` prints them in order."""
         self.results.extend(renderables)
 
     def exit(self):

@@ -1,3 +1,5 @@
+"""The base exec and the import-path adapter that stores exec classes in JSON."""
+
 import inspect
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -18,23 +20,31 @@ IMPORT_PATH = TypeAdapter(ImportString[type])
 
 @dataclass(frozen=True)
 class Exec:
-    """A unit of work that a workflow runs. Execs are plain data, so a plan can be dumped to JSON.
+    """A unit of work that a workflow runs, kept as plain data so a plan can be dumped to JSON.
 
-    NEEDS lists the dependencies that must be loaded before run(). `exec_name` defaults to the class name. State for
-    later execs goes into `vars`, never onto the exec.
+    State for later execs goes into `vars`, never onto the exec.
+
+    Attributes:
+        NEEDS: The dependencies that must be loaded before `run()`.
     """
 
     NEEDS: ClassVar[tuple[type[Dependency], ...]] = ()
 
     @property
     def exec_name(self) -> str:
+        """The name the exec is shown and reported under: the class name by default."""
         return type(self).__name__
 
     def run(self, scope: DependencyScope, vars: Vars):
-        """Do the work with the dependencies in `scope` and the values in `vars`. Subclasses must override it."""
+        """Does the work with the dependencies in `scope` and the values in `vars`. Subclasses must override it."""
         raise NotImplementedError()
 
     def dump(self) -> dict[str, Any]:
-        """The exec as JSON data: its class as an import path under "exec", its `exec_name`, then its own fields."""
+        """Returns the exec as JSON data, its own fields after the class and the name.
+
+        Shape::
+
+            {"exec": "module.ExecClass", "exec_name": exec_name, **fields}
+        """
         fields = TypeAdapter(type(self)).dump_python(self, mode="json")
         return {"exec": IMPORT_PATH.dump_python(type(self), mode="json"), "exec_name": self.exec_name, **fields}

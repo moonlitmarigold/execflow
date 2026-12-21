@@ -1,3 +1,5 @@
+"""Results of workflows and of whole runtime runs."""
+
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -14,8 +16,18 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class WorkflowResult(StatusCount):
-    """The outcome of one workflow plan: exec status counts, each exec's result, the verify checks and the
-    results of its setup and teardown workflows."""
+    """The outcome of one workflow plan, with the results of its setup, execs, verify checks and teardown.
+
+    Attributes:
+        workflow_plan: The plan that ran.
+        started_at: When it started, or None if it was skipped.
+        duration_ms: How long it ran, or None if it was skipped.
+        setup_results: The result of each setup workflow.
+        exec_results: The result of each exec.
+        verify_results: The results of the verify checks.
+        teardown: The result of each teardown workflow.
+        is_skipped: True if the workflow never ran.
+    """
 
     result_name = "WorkflowResult"
 
@@ -35,8 +47,10 @@ class WorkflowResult(StatusCount):
         verify_results:MultiCheckResult, teardown:tuple["WorkflowResult"], workflow_plan:"WorkflowPlan",
         started_at:datetime, duration_ms:float
     ):
-        """Count `exec_results` by status, with `num` set to the number of `_execs`. Setup, verify and teardown
-        results are kept but not counted."""
+        """Returns the result with the exec, setup, verify and teardown results counted together by status.
+
+        `num` is the plan's `full_len`, so it counts the steps of the setup and teardown workflows too.
+        """
         _cls = StatusCount.count(_execs, exec_results)
 
         status_count = {
@@ -59,7 +73,7 @@ class WorkflowResult(StatusCount):
 
     @classmethod
     def mark_skipped(cls, workflow_plan:"WorkflowPlan"):
-        """The result of a workflow that never ran: all `full_len` of its steps count as skipped."""
+        """Returns the result of a workflow that never ran: all `full_len` of its steps count as skipped."""
         return cls(
             0, 0, 0, workflow_plan.full_len, 0, workflow_plan.full_len,
             workflow_plan,
@@ -69,7 +83,7 @@ class WorkflowResult(StatusCount):
         )
 
     def dump(self, _super:bool=True):
-        """The result as JSON data, with the nested results dumped too."""
+        """Returns the result as JSON data, with the nested results dumped too."""
         return {
             **super().dump(),
             "workflow_id": str(self.workflow_plan.id),
@@ -102,7 +116,11 @@ class WorkflowResult(StatusCount):
 
 @dataclass(frozen=True)
 class RuntimeResult(StatusCount):
-    """The outcome of one runtime run: workflow status counts and each workflow's result."""
+    """The outcome of one runtime run: workflow status counts and each workflow's result.
+
+    Attributes:
+        workflow_results: Each workflow's result, in run order.
+    """
 
     result_name = "RuntimeResult"
 
@@ -110,7 +128,7 @@ class RuntimeResult(StatusCount):
 
     @classmethod
     def count(cls, _execs:list|tuple, results:list[WorkflowResult]):
-        """Count the workflow `results` by status, with `num` set to the number of planned workflows `_execs`."""
+        """Returns the workflow `results` counted by status, with `num` set to the number of planned workflows."""
         _cls = StatusCount.count(_execs, results)
 
         return cls(
@@ -121,7 +139,7 @@ class RuntimeResult(StatusCount):
         )
 
     def dump(self, _super:bool=True):
-        """The result as JSON data, with each workflow result dumped too."""
+        """Returns the result as JSON data, with each workflow result dumped too."""
         return {
             **super().dump(),
             "workflow_results":[w.dump() for w in self.workflow_results]

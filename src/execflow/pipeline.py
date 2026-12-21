@@ -1,3 +1,5 @@
+"""The pipeline that owns the plan, the run scope and the vars of one run."""
+
 from typing import ClassVar, Self
 
 import structlog
@@ -12,11 +14,17 @@ logger = structlog.get_logger(__name__)
 
 
 class Pipeline:
-    """Holds the plan and the run scope. The run dependencies are loaded on enter and exited on leave.
+    """Holds the plan, the run scope and the vars of one run.
 
-    RUN_DEPENDENCIES is the one place that decides what is loaded for the whole run, before the plan exists
-    (e.g. a session that the CLI models read while they are parsed). Running the plan isn't built: it is being
-    redesigned to run workflows concurrently in threads or processes.
+    The run dependencies are loaded on enter and exited on leave. `RUN_DEPENDENCIES` is the one place that
+    decides what is loaded for the whole run, before the plan exists (e.g. a session that the CLI models read
+    while they are parsed). `run()` hands the plan to an `Engine`, which runs the workflows one after another
+    for now; running them in threads or processes comes later.
+
+    Attributes:
+        plan: The plan the CLI models add their workflows to.
+        scope: The run scope, the parent of every workflow's dependencies.
+        vars: The run's vars, which every workflow reads through to.
     """
 
     RUN_DEPENDENCIES: ClassVar[tuple[type[Dependency], ...]] = ()
@@ -38,7 +46,7 @@ class Pipeline:
         return self
 
     def run(self):
-        """Log the built plan, then run it with an Engine on the run scope and vars."""
+        """Logs the built plan, then runs it with an `Engine` on the run scope and vars."""
         divider("Plan built")
         self.logger.info("plan_built", plan=self.plan.dump())
 

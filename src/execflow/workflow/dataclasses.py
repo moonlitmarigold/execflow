@@ -1,3 +1,5 @@
+"""The workflow plan, a workflow resolved into what the runtime runs."""
+
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
@@ -12,8 +14,19 @@ DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])
 
 @dataclass(frozen=True)
 class WorkflowPlan:
-    """A workflow resolved into what the runtime runs: setup workflows, execs, verify checks and teardown
-    workflows, with the workflow's dependencies."""
+    """A workflow resolved into what the runtime runs, with the workflow's dependencies.
+
+    Attributes:
+        workflow: The workflow the plan was made from.
+        id: The workflow's id.
+        data_dependencies: The data dependencies the engine loads before the run.
+        connection_dependencies: The connection dependencies the engine loads before the run.
+        workflow_dependencies: The ids of the workflows this one runs after.
+        setup: The plans of the workflows that run before the execs.
+        exec: The execs, in order.
+        verify: The checks that run after the execs.
+        teardown: The plans of the workflows that run last.
+    """
 
     workflow:Any
     id: UUID
@@ -28,7 +41,7 @@ class WorkflowPlan:
 
     # needs cache -> hash key for the workflow
     def dump(self):
-        """The plan as JSON data with setup and teardown plans nested and each exec and check dumped."""
+        """Returns the plan as JSON data with setup and teardown plans nested and each exec and check dumped."""
         return {
             "workflow": IMPORT_PATH.dump_python(type(self.workflow), mode="json"),
             "id": str(self.id),
@@ -44,6 +57,7 @@ class WorkflowPlan:
 
     @cached_property
     def full_len(self):
+        """The number of steps: execs and verify checks, plus those of the setup and teardown plans."""
         setup = [s.full_len for s in self.setup]
         teardown = [t.full_len for t in self.teardown]
 

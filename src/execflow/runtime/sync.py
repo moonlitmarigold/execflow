@@ -1,3 +1,5 @@
+"""The runtime that runs workflows one after another in the current thread."""
+
 import time
 from datetime import UTC, datetime
 from graphlib import TopologicalSorter
@@ -16,8 +18,17 @@ from dataclasses import dataclass
 
 @dataclass
 class SyncRuntime(LogClass):
-    """Runs the ready workflows one after another in this thread and publishes the vars each one wrote to the run.
-    A workflow is marked done when its result counts as a success."""
+    """Runs the ready workflows one after another in this thread.
+
+    The vars a workflow wrote are published to the run only when its result is ok. A workflow that runs after a
+    failed or skipped one is skipped.
+
+    Attributes:
+        workflow_ids: The prepared sorter that releases workflow ids once their workflow dependencies are done.
+        workflows: The plan of each workflow by its id.
+        scope: The run scope the execs read their dependencies from.
+        vars: The run's vars, which each workflow gets a child layer of.
+    """
 
     workflow_ids:TopologicalSorter[UUID]
     workflows:dict[UUID, WorkflowPlan]
@@ -35,8 +46,7 @@ class SyncRuntime(LogClass):
         pass
 
     def run(self):
-        """Run workflows as the sorter releases them, until none are left or there were more rounds than workflows."""
-
+        """Runs the workflows as the sorter releases them and returns the `RuntimeResult`."""
         # 1. Run the workflows in their respective order
         # 2. all execs (workflows for creating tmp dirs, etc. are in pre/post Exec)
         # 3. Run checks to confirm all working
@@ -80,7 +90,7 @@ class SyncRuntime(LogClass):
 
     @staticmethod
     def is_dependency_failed(workflow_states:dict[UUID, Status], workflow_plan:WorkflowPlan):
-        """Whether a workflow this one runs after failed or was skipped."""
+        """Returns whether a workflow this one runs after failed or was skipped."""
         for dep_workflow in workflow_plan.workflow_dependencies:
             if workflow_states[dep_workflow] in (Status.failed, Status.skipped):
                 return True
@@ -89,8 +99,18 @@ class SyncRuntime(LogClass):
 
 @dataclass
 class SyncWorkflowRuntime(LogClass):
-    """Runs one workflow's execs in order when it is created, up to the first failed exec. `result` holds the
-    WorkflowResult and the vars layer the execs wrote to."""
+    """Runs one workflow plan as soon as it is created.
+
+    The execs run in order; after the first failed exec the rest are skipped. The verify checks and the
+    teardown run either way.
+
+    Attributes:
+        workflow_plan: The plan to run.
+        bar: The progress bar the execs and checks advance.
+        scope: The run scope the execs read their dependencies from.
+        vars: The run's vars; the execs write into a child layer of them.
+        result: The `WorkflowResult` and the vars layer the execs wrote to, set by `__post_init__`.
+    """
 
     workflow_plan:WorkflowPlan
     bar:ProgressBar
@@ -104,7 +124,7 @@ class SyncWorkflowRuntime(LogClass):
         self.result =  self.run()
 
     def wrap_run(self, func):
-        """Wrap `func` so it runs on a new child layer of `vars` and returns a WorkflowResult with that layer."""
+        """Wraps `func` so it runs on a new child layer of `vars` and returns its `WorkflowResult` with that layer."""
         @wraps(func)
         def wrapper():
             self.bar.start()
@@ -119,12 +139,17 @@ class SyncWorkflowRuntime(LogClass):
         return wrapper
 
     def run(self, workflow:WorkflowPlan, local:Vars) -> WorkflowResult:
-        """Run the workflow's execs with `local` until one fails; return the exec results and the number of execs."""
+        """Returns the `WorkflowResult` of running `workflow` with `local`; `run_workflow()` does the work."""
         return self.run_workflow(workflow, local)
 
     def run_workflow(self, workflow:WorkflowPlan, local:Vars) -> WorkflowResult:
-        """Run the setup plans, every exec, the verify checks and the teardown plans with `local`, and count
-        the result."""
+        """Runs the setup plans, the execs, the verify checks and the teardown plans with `local`.
+
+        The execs are skipped if a setup plan wasn't ok, and the execs after a failed one are skipped too.
+
+        Returns:
+            The `WorkflowResult`, counted over the setup, exec, verify and teardown results.
+        """
         debug(f"Executing Workflow Plan {workflow.id}")
         started_at, start = datetime.now(UTC), time.perf_counter()
 
@@ -164,7 +189,7 @@ class SyncWorkflowRuntime(LogClass):
         )
 
     def run_single_exec(self, _exec:Exec, local:Vars) -> ExecResult:
-        """Run `_exec` and return its result; an exception becomes a failed result instead of propagating."""
+        """Runs `_exec` and returns its result; an exception becomes a failed result instead of propagating."""
         try:
             self.bar.started(_exec.exec_name)
             _exec.run(self.scope, local)
@@ -175,7 +200,7 @@ class SyncWorkflowRuntime(LogClass):
             return ExecResult.from_exception(_exec.exec_name, exe)
 
     def run_single_check(self, check:ExecCheck, local:Vars) -> SingleCheckResult:
-        """Run `check` and advance the bar by its result."""
+        """Runs `check`, advances the bar by its result and returns it."""
         self.bar.started(check.exec_name)
         result = check.run(self.scope, local)
         if result.status is Status.failed:
@@ -185,7 +210,7 @@ class SyncWorkflowRuntime(LogClass):
         return result
 
     def return_skipped(self, _exec:Exec):
-        """Mark `_exec` skipped on the progress bar and return its skipped result."""
+        """Marks `_exec` skipped on the progress bar and returns its skipped result."""
         self.bar.skipped(_exec.exec_name)
         return ExecResult.skipped(_exec.exec_name)
 

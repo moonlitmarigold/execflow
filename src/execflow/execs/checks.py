@@ -1,3 +1,5 @@
+"""Checks that verify a workflow after its execs ran."""
+
 from .base import *
 from typing import Callable, List
 import structlog
@@ -12,8 +14,12 @@ from .function import FunctionExec
 class InlineCheck(LogClass):
     """A check that calls `func` with the keyword arguments it is run with.
 
-    It fails when one of `args` is missing, `func` returns something falsy or `func` raises; a failure becomes a
-    warning when `warning` is set. `on_error`, a callable or a message to log, runs only when `func` raises.
+    It fails when one of `args` is missing, `func` returns something falsy or `func` raises.
+
+    Attributes:
+        args: The keyword arguments the check needs.
+        func: The check; a truthy return succeeds.
+        on_error: Called without arguments when `func` raises.
     """
 
     args:list[str]
@@ -21,7 +27,7 @@ class InlineCheck(LogClass):
     on_error:Callable|None = None
 
     def __call__(self, **kwargs):
-        """Run the check with `kwargs` and return its result."""
+        """Runs the check with `kwargs` and returns its result."""
         error = self.on_error if self.on_error else lambda:None
         # Check if args in kwargs
         for arg in self.args:
@@ -44,7 +50,7 @@ class InlineCheck(LogClass):
         return getattr(self.func, "__qualname__", repr(self.func))
 
     def dump(self) -> dict[str, Any]:
-        """The check as JSON data; `func` and `on_error` are dumped as their names only, so it can't be loaded back."""
+        """Returns the check as JSON data; `func` and `on_error` are dumped as names only, so it can't load back."""
         return {
             "exec": IMPORT_PATH.dump_python(type(self), mode="json"),
             "exec_name": self.exec_name,
@@ -66,7 +72,7 @@ class ExecCheck(FunctionExec):
     """A check that calls `owner.method(scope, vars)`: a truthy return succeeds, a falsy return or a raise fails."""
 
     def run(self, scope: DependencyScope, vars: Vars):
-        """Run the check and return its result; an exception becomes a failed result instead of propagating."""
+        """Runs the check and returns its result; an exception becomes a failed result instead of propagating."""
         try:
             res = getattr(self.owner, self.method)(scope, vars)
             return SingleCheckResult.success(self.exec_name) if res else SingleCheckResult.failed(self.exec_name)
@@ -76,11 +82,16 @@ class ExecCheck(FunctionExec):
 
 @dataclass(frozen=True)
 class Checks:
-    """Runs a group of checks."""
+    """Runs a group of checks.
+
+    Attributes:
+        checks: The checks, run in order.
+    """
+
     checks:tuple[InlineCheck|ExecCheck]
     
     def __call__(self, **kwargs):
-        """Run every check with `kwargs` and count the results by status."""
+        """Runs every check with `kwargs` and returns the results counted by status."""
         results = [c(**kwargs) for c in self.checks]
         multi_check_result = MultiCheckResult.count(self.checks, results)
         debug(f"Passed {multi_check_result.success}/{multi_check_result.num}")

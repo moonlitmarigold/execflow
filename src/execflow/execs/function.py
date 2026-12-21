@@ -1,8 +1,20 @@
+"""The exec that calls a static or class method by its import path."""
+
 from .base import *
 
 @dataclass(frozen=True)
 class FunctionExec(Exec):
-    """Calls `owner.method(scope, vars)`. The owner is stored as an import path, so the exec survives a JSON round trip."""
+    """Calls `owner.method(scope, vars)`.
+
+    The owner is stored as an import path, so the exec survives a JSON round trip.
+
+    Attributes:
+        owner: A module-level class.
+        method: The name of a staticmethod or classmethod on `owner`.
+
+    Raises:
+        TypeError: If `owner` isn't a module-level class or `method` isn't a staticmethod or classmethod.
+    """
 
     owner: ImportString[type]
     method: str

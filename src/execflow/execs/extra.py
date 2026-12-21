@@ -1,3 +1,5 @@
+"""Execs for printing results and running local commands."""
+
 from .base import *
 
 @dataclass(frozen=True)
@@ -15,7 +17,10 @@ class PrintResult(Exec):
 
 @dataclass(frozen=True)
 class SysExec(Exec):
-    """A local command as an argv list, run in `cwd` relative to the workspace. Not wired yet: run() raises."""
+    """A local command as an argv list, run in `cwd` relative to the workspace.
+
+    Not wired yet: `run()` raises `NotImplementedError`.
+    """
 
     argv: tuple[str, ...]
     cwd: PurePosixPath | None = None

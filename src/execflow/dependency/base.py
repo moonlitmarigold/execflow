@@ -1,3 +1,5 @@
+"""Dependencies that execs need and the scopes that load them in order."""
+
 from collections import deque
 from collections.abc import Iterable, Iterator
 from contextlib import ExitStack
@@ -11,10 +13,16 @@ logger = structlog.get_logger(__name__)
 
 
 class Dependency:
-    """Base for what execs depend on: data sources, connections or run state. Subclassing registers it by its
-    import path.
+    """Base for what execs depend on: data sources, connections or run state.
 
-    DEPENDS_ON names the dependencies a scope must load before this one.
+    Subclassing registers the class in `registry` under its import path.
+
+    Attributes:
+        registry: Every subclass by its import path.
+        DEPENDS_ON: The dependencies a scope must load before this one.
+
+    Raises:
+        ValueError: If a subclass with the same import path is already registered.
     """
 
     registry: ClassVar[dict[str, type["Dependency"]]] = {}
@@ -30,24 +38,29 @@ class Dependency:
 
     @classmethod
     def import_path(cls) -> str:
+        """Returns the class as `module.QualName`, its key in `registry`."""
         return f"{cls.__module__}.{cls.__qualname__}"
 
     @classmethod
     def load(cls, scope: "DependencyScope") -> Self:
-        """Create the loaded dependency; everything in DEPENDS_ON is already in `scope`. Subclasses must override it."""
+        """Returns the loaded dependency; `DEPENDS_ON` is already in `scope`. Subclasses must override it."""
         raise NotImplementedError()
 
     def exit(self):
-        """Release what load() acquired, called in reverse load order. Subclasses must override it."""
+        """Releases what `load()` acquired; called in reverse load order. Subclasses must override it."""
         raise NotImplementedError()
 
 
 class DependencyScope:
-    """The dependencies loaded for one level of a run, e.g. the whole run or one workflow. They are reachable by
-    class (`scope.get(RepoDependency)`) or by class name (`scope.RepoDependency`).
+    """The dependencies loaded for one level of a run, e.g. the whole run or one workflow.
 
-    A child scope also sees its parent's dependencies and never loads them again. Leaving the scope calls exit()
-    on its own dependencies in reverse load order.
+    They are reachable by class (`scope.get(RepoDependency)`) or by class name (`scope.RepoDependency`). A child
+    scope also sees its parent's dependencies and never loads them again. Leaving the scope calls `exit()` on its
+    own dependencies in reverse load order.
+
+    Attributes:
+        parent: The scope this one reads through to, or None for the run scope.
+        loaded: This scope's own dependencies by class, in load order.
     """
 
     def __init__(self, parent: "DependencyScope | None" = None):
@@ -62,14 +75,14 @@ class DependencyScope:
         self.close()
 
     def close(self):
-        """Exit this scope's dependencies in reverse load order."""
+        """Exits this scope's dependencies in reverse load order and empties `loaded`."""
         try:
             self._stack.close()
         finally:
             self.loaded.clear()
 
     def chain(self) -> Iterator["DependencyScope"]:
-        """This scope, then its parents."""
+        """Yields this scope, then its parents up to the run scope."""
         scope = self
         while scope is not None:
             yield scope
@@ -79,17 +92,22 @@ class DependencyScope:
         return any(cls in scope.loaded for scope in self.chain())
 
     def get[D: Dependency](self, cls: type[D]) -> D:
-        """Return the loaded instance of `cls` from this scope or a parent. Raises LookupError if it isn't loaded."""
+        """Returns the loaded instance of `cls` from this scope or a parent.
+
+        Raises:
+            LookupError: If `cls` isn't loaded.
+        """
         for scope in self.chain():
             if cls in scope.loaded:
                 return scope.loaded[cls]
         raise LookupError(f"dependency {cls.__qualname__} is not loaded, loaded: {self.names()}")
 
     def names(self) -> list[str]:
+        """Returns the sorted class names of the dependencies loaded here and in the parents."""
         return sorted(cls.__name__ for scope in self.chain() for cls in scope.loaded)
 
     def named(self, name: str) -> type[Dependency] | None:
-        """The loaded dependency class called `name`, from this scope or a parent."""
+        """Returns the loaded dependency class called `name` from this scope or a parent, or None."""
         for scope in self.chain():
             for cls in scope.loaded:
                 if cls.__name__ == name:
@@ -106,12 +124,13 @@ class DependencyScope:
         return self.get(cls)
 
     def resolve(self, deps: Iterable[type[Dependency]]) -> list[type[Dependency]]:
-        """Return `deps` and their DEPENDS_ON chains in load order, prerequisites first, leaving out what this scope
-        or a parent already loaded.
+        """Returns `deps` and their `DEPENDS_ON` chains in load order, prerequisites first.
+
+        What this scope or a parent already loaded is left out.
 
         Raises:
-            TypeError: A dependency is not a Dependency subclass.
-            graphlib.CycleError: The DEPENDS_ON chains form a cycle.
+            TypeError: If a dependency is not a `Dependency` subclass.
+            graphlib.CycleError: If the `DEPENDS_ON` chains form a cycle.
         """
         graph: dict[type[Dependency], set[type[Dependency]]] = {}
         # first in, first out: independent dependencies load in the order they were declared
@@ -126,11 +145,12 @@ class DependencyScope:
         return [cls for cls in TopologicalSorter(graph).static_order() if cls not in self]
 
     def load[D: Dependency](self, cls: type[D]) -> D:
-        """Load `cls` into this scope, or return it if this scope or a parent already has it.
+        """Loads `cls` into this scope and returns it, or returns it if this scope or a parent already has it.
 
         Raises:
-            LookupError: Something in its DEPENDS_ON isn't loaded yet; resolve() gives the order.
-            ValueError: A different loaded dependency has the same class name, so `scope.<name>` would be ambiguous.
+            LookupError: If something in its `DEPENDS_ON` isn't loaded yet; `resolve()` gives the order.
+            ValueError: If a different loaded dependency has the same class name, so `scope.<name>` would be
+                ambiguous.
         """
         if cls in self:
             return self.get(cls)
@@ -148,7 +168,7 @@ class DependencyScope:
         return obj
 
     def load_all(self, deps: Iterable[type[Dependency]]):
-        """Load `deps` and their DEPENDS_ON chains, prerequisites first."""
+        """Loads `deps` and their `DEPENDS_ON` chains, prerequisites first."""
         for cls in self.resolve(deps):
             self.load(cls)
 
@@ -159,11 +179,16 @@ class DependencyScope:
 
 
 class ContextVarDependency(Dependency):
-    """Base for a dependency whose value lives in a ContextVar while it's loaded, so code that has no scope at hand
-    can read it, e.g. a pydantic validator while the CLI is parsed.
+    """Base for a dependency whose value lives in a `ContextVar` while it's loaded.
 
-    A subclass sets `var` and overrides create(). The reset token stays on the loaded instance, so exit() restores
-    exactly what load() replaced.
+    So code that has no scope at hand can read it with `current()`, e.g. a pydantic validator while the CLI is
+    parsed. A subclass sets `var` and overrides `create()`. The reset token stays on the loaded instance, so
+    `exit()` restores exactly what `load()` replaced.
+
+    Attributes:
+        var: The context variable that holds the value while the dependency is loaded.
+        value: The value `create()` built.
+        token: The token that resets `var` on exit.
     """
 
     var: ClassVar[ContextVar]
@@ -174,7 +199,7 @@ class ContextVarDependency(Dependency):
 
     @classmethod
     def create(cls, scope: DependencyScope) -> Any:
-        """Build the value to set while the dependency is loaded. Subclasses must override it."""
+        """Returns the value to set while the dependency is loaded. Subclasses must override it."""
         raise NotImplementedError()
 
     @classmethod
@@ -187,7 +212,11 @@ class ContextVarDependency(Dependency):
 
     @classmethod
     def current(cls) -> Any:
-        """The value while the dependency is loaded. Raises LookupError otherwise."""
+        """Returns the value while the dependency is loaded.
+
+        Raises:
+            LookupError: If the dependency isn't loaded.
+        """
         try:
             return cls.var.get()
         except LookupError:

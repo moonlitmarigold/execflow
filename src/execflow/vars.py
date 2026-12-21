@@ -1,3 +1,5 @@
+"""Values that execs leave for later execs and workflows."""
+
 from collections import ChainMap
 from typing import Any, Self
 
@@ -9,9 +11,13 @@ logger = structlog.get_logger(__name__)
 class Vars:
     """Values that execs leave for the execs after them, by key.
 
-    The run owns one Vars. Each workflow writes into its own layer from child() and reads through to the run's
-    values; publish() merges the layer into the run once the workflow is done. So a workflow sees what its
-    earlier execs wrote, plus what the workflows it runs after() published, no matter how workflows run in parallel.
+    The run owns one `Vars`. Each workflow writes into its own layer from `child()` and reads through to the
+    run's values; `publish()` merges the layer into the run once the workflow is done. So a workflow sees what
+    its earlier execs wrote, plus what the workflows it runs `Workflow.after()` published, no matter how
+    workflows run in parallel. Reading a key that isn't set raises `LookupError`.
+
+    Attributes:
+        values: The layers, newest first; writes go into the first one.
     """
 
     def __init__(self, values: ChainMap[str, Any] | None = None):
@@ -32,11 +38,11 @@ class Vars:
         return key in self.values
 
     def child(self) -> Self:
-        """A layer for one workflow: reads fall through to these values, writes stay in the layer."""
+        """Returns a layer for one workflow: reads fall through to these values, writes stay in the layer."""
         return type(self)(self.values.new_child())
 
     def publish(self, child: "Vars"):
-        """Merge what `child` wrote into these values, so the workflows that run after it can read them."""
+        """Merges what `child` wrote into these values, so the workflows that run after it can read them."""
         own = child.values.maps[0]
         self.values.update(own)
         logger.info("vars_published", keys=sorted(own))

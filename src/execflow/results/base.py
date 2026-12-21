@@ -1,3 +1,5 @@
+"""Statuses and the base results that the check, exec and workflow results build on."""
+
 from enum import StrEnum, auto
 from dataclasses import dataclass
 from collections import Counter
@@ -6,7 +8,7 @@ from typing import ClassVar
 
 
 class Status(StrEnum):
-    """How a check ended; a failed check marked `warning` ends as warning."""
+    """How a check, exec or workflow ended, or `queued` while it hasn't run yet."""
 
     success = auto()
     failed = auto()
@@ -16,12 +18,20 @@ class Status(StrEnum):
 
 @dataclass(frozen=True)
 class BaseResult:
-    """Base for results that dump to JSON data; `result_name` tags each dump with the result's kind."""
+    """Base for results that dump to JSON data.
+
+    Attributes:
+        result_name: The result's kind, the first key of each dump.
+    """
 
     result_name:ClassVar[str]
 
     def dump(self, _super:bool=True):
-        """The result as JSON data; `_super=False` leaves out `result_name`, so the fields fit back into the constructor."""
+        """Returns the result as JSON data.
+
+        Args:
+            _super: If False, `result_name` is left out, so the fields fit back into the constructor.
+        """
         if not _super:
             return {}
         return {"result_name":self.result_name}
@@ -36,12 +46,12 @@ class SingleStatus(BaseResult):
     status:Status
     
     def dump(self, _super:bool=True):
-        """The name and status as JSON data."""
+        """Returns the name and status as JSON data."""
         return {**super().dump(_super), "name":self.name, "status":str(self.status)}
     
 @dataclass(frozen=True)
 class StatusCount(BaseResult):
-    """How many results succeeded, failed, warned or were skipped, out of `num` planned."""
+    """How many results succeeded, failed, warned, were skipped or are still queued, out of `num` planned."""
 
     result_name = "StatusCount"
     
@@ -54,7 +64,7 @@ class StatusCount(BaseResult):
     
     @classmethod
     def count(cls, _execs:list|tuple, results:list[SingleStatus]):
-        """Count `results` by status, with `num` set to the number of `_execs`."""
+        """Returns `results` counted by status, with `num` set to the number of `_execs`."""
         counts = Counter(r.status for r in results)
         return StatusCount(
             counts[Status.success],
@@ -66,7 +76,7 @@ class StatusCount(BaseResult):
         )
     
     def dump(self, _super:bool=True):
-        """The counts as JSON data."""
+        """Returns the counts as JSON data."""
         return {
             **super().dump(_super),
             "success":self.success,
@@ -79,7 +89,7 @@ class StatusCount(BaseResult):
 
     @property
     def ok(self):
-        """True when no result failed."""
+        """True when no result failed or was skipped."""
         return self.failed == 0 and self.skipped == 0
     
 @dataclass(frozen=True)
@@ -91,10 +101,10 @@ class ExceptionResult(BaseResult):
 
     @classmethod
     def from_exception(cls, exc: Exception):
-        """A failed result with the type and traceback of `exc`."""
+        """Returns a result with the type and traceback of `exc`."""
         snapshot = traceback.TracebackException.from_exception(exc)
         return cls(snapshot.exc_type_str, "".join(snapshot.format()))
 
     def dump(self, _super:bool=True):
-        """The exception type and traceback as JSON data."""
+        """Returns the exception type and traceback as JSON data."""
         return {**super().dump(_super), "exception":self.exception, "traceback":self.traceback}

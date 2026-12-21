@@ -1,3 +1,5 @@
+"""Results of single execs and groups of execs."""
+
 from .checks import SingleCheckResult, MultiCheckResult
 from .base import Status
 from dataclasses import dataclass
@@ -10,6 +12,7 @@ class ExecResult(SingleCheckResult):
 
     @classmethod
     def skipped(cls, name:str):
+        """Returns a skipped result for `name` without an exception."""
         return cls(
             name, Status.skipped,
             None, None

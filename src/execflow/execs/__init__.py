@@ -1,3 +1,5 @@
+"""Execs, the serializable units of work that workflows run, and the checks that verify them."""
+
 from .base import Exec, IMPORT_PATH
 
 from .extra import SysExec, PrintResult

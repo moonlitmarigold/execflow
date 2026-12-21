@@ -1,3 +1,5 @@
+"""The exec that writes a file."""
+
 from .base import *
 
 @dataclass(frozen=True)

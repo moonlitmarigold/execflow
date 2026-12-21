@@ -1,3 +1,5 @@
+"""Workflows, the groups of execs that a plan holds."""
+
 from dataclasses import dataclass, field
 from typing import Any, Self
 from uuid import UUID, uuid4
@@ -17,7 +19,17 @@ DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])
 class Workflow:
     """A group of execs that run together, after their data, connection and workflow dependencies.
 
-    It is used as a context manager while a command fills it.
+    It is used as a context manager while a command fills it; leaving it runs `add_sub_dependencies()`.
+
+    Attributes:
+        id: The workflow's id, which `after()` refers to.
+        execs: The execs, in run order.
+        data_dependencies: The data dependencies the engine loads before the run.
+        connection_dependencies: The connection dependencies the engine loads before the run.
+        workflow_dependencies: The ids of the workflows this one runs after.
+        pre_exec: The workflows that run as setup, before the execs.
+        post_exec: The workflows that run as teardown, after the verify checks.
+        checks: The verify checks that run after the execs.
     """
 
     id: UUID = field(default_factory=uuid4)
@@ -48,8 +60,11 @@ class Workflow:
         self.add_sub_dependencies()
 
     def add_sub_dependencies(self):
-        """Add the data and connection dependencies of the pre and post workflows, and of theirs, to this
-        workflow's own, each once, so the engine loads them with this workflow."""
+        """Adds the data and connection dependencies of the pre and post workflows to this workflow's own.
+
+        The pre and post workflows' own pre and post workflows count too. Each dependency is added once, so the
+        engine loads them all with this workflow.
+        """
         for workflow in (*self.pre_exec, *self.post_exec):
             workflow.add_sub_dependencies()
             self.data_dependencies = list(dict.fromkeys([*self.data_dependencies, *workflow.data_dependencies]))
@@ -58,7 +73,7 @@ class Workflow:
             )
 
     def add(self, *execs: Exec) -> Self:
-        """Append `execs` to run in order.
+        """Appends `execs` to run in order.
 
         Raises:
             TypeError: If one of them is not an Exec.
@@ -70,27 +85,27 @@ class Workflow:
         return self
 
     def add_data(self, *deps: type[Dependency]) -> Self:
-        """Append data dependencies the engine loads before this workflow runs."""
+        """Appends data dependencies the engine loads before this workflow runs."""
         self.data_dependencies.extend(deps)
         return self
 
     def add_connection(self, *deps: type[Dependency]) -> Self:
-        """Append connection dependencies the engine loads before this workflow runs."""
+        """Appends connection dependencies the engine loads before this workflow runs."""
         self.connection_dependencies.extend(deps)
         return self
 
     def after(self, *workflows: "Workflow") -> Self:
-        """Run this workflow only after `workflows` are done, so it sees the vars they wrote."""
+        """Makes this workflow run only after `workflows` are done, so it sees the vars they published."""
         self.workflow_dependencies.extend(workflow.id for workflow in workflows)
         return self
 
     def dependencies(self) -> list[type[Dependency]]:
-        """The data and connection dependencies, then what the execs need, each once."""
+        """Returns the data and connection dependencies, then what the execs need, each once."""
         needs = [dep for exec_ in self.execs for dep in exec_.NEEDS]
         return list(dict.fromkeys([*self.data_dependencies, *self.connection_dependencies, *needs]))
 
     def dump(self) -> dict[str, Any]:
-        """The workflow as JSON data, with classes as import paths."""
+        """Returns the workflow as JSON data, with classes as import paths."""
         return {
             "workflow": IMPORT_PATH.dump_python(type(self), mode="json"),
             "id": str(self.id),
