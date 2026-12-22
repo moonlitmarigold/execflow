@@ -11,6 +11,8 @@ from .settings import CoreSettings, AppSettings
 from .args import ExecflowParseModel
 from dataclasses import dataclass
 import sys
+from wide_events import Settings
+from .settings import FALLBACK_LOGGING
 
 @dataclass
 class RunInformation:
@@ -39,12 +41,19 @@ class App:
     core_settings:ClassVar[type[CoreSettings]] = CoreSettings
     app_settings:ClassVar[type[AppSettings]] = AppSettings
 
+    fallback_logging: ClassVar[Settings] = FALLBACK_LOGGING  # until the args are parsed
+    logging_settings: ClassVar[Settings] = Settings()  # the app's real logging
+
     BASE_DEPENDENCIES: ClassVar[tuple[type[Dependency], ...]] = ()
 
     def __init__(self):
         self.plan = Plan()
         self.scope = DependencyScope()
         self.vars = Vars()
+
+    def pre_run(self):
+        self.fallback_logging.apply()
+        return DependencyScope()
 
     def parse_arguments(self, scope:DependencyScope, argv: list[str]):
         args = sys.argv[1:] if argv is None else argv
@@ -53,10 +62,11 @@ class App:
         parsed_model.set_settings(core, app, scope)
         return parsed_model, core, app
 
+
     def load_settings(self):
         # TODO: where to put all the logic for the loading?
         pass
 
     def main(self,):
-        scope = DependencyScope()
+        scope = self.pre_run()
         parsed, core, app = self.parse_arguments(scope, [])
