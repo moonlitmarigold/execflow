@@ -56,6 +56,6 @@ def test_debug_parsing():
 
 def test_app_parsing():
     _, core, app = TestApp().parse_arguments(DependencyScope(), ["--debug"])
-    assert app.debug == False
+    assert app.debug is True
 
 

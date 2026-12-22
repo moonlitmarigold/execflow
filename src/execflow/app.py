@@ -50,7 +50,7 @@ class App:
         args = sys.argv[1:] if argv is None else argv
         core, app = self.core_settings(), self.app_settings()
         parsed_model, _ = self.base_parser_model.parse_from_command(args)
-        parsed_model.set_settings(self.core_settings, self.app_settings, scope)
+        parsed_model.set_settings(core, app, scope)
         return parsed_model, core, app
 
     def load_settings(self):
