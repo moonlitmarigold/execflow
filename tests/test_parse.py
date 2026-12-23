@@ -4,6 +4,7 @@ from execflow import ExecflowParseModel, ExecflowBaseArg
 from cli_parser import Flag
 from dataclasses import dataclass
 from typing import Annotated, Self
+from wide_events import Settings
 from execflow import Dependency
 
 class TestDep(Dependency):
@@ -20,6 +21,7 @@ class Core(CoreSettings):
 class TestAppSettings(AppSettings):
 
     debug: bool = False
+    logging_settings: Settings = Settings(logging=None)  # tests never write a log file
 
 @dataclass(frozen=True)
 class DebugFlag(Flag, ExecflowBaseArg):
@@ -57,5 +59,7 @@ def test_debug_parsing():
 def test_app_parsing():
     _, core, app = TestApp().parse_arguments(DependencyScope(), ["--debug"])
     assert app.debug is True
+
+    assert Settings.active().debug is True
 
 

@@ -13,12 +13,11 @@ from dataclasses import dataclass
 import sys
 from wide_events import Settings
 from .settings import FALLBACK_LOGGING
+from .dependency.directory import DirectoryDependency
+from .dependency.injection import InjectionDependency
+from .dependency.logging import LoggingDependency
+from .dependency.settings import SettingsDependency
 
-@dataclass
-class RunInformation:
-
-    scope:DependencyScope | None = None
-    plan:WorkflowPlan | None = None
 
 class App:
     """
@@ -28,10 +27,12 @@ class App:
     Collects all the base parameters like version, name or root folder
 
     Basic Run Process of the App:
-    1. Get the run arguments and feed to the parser (base_parser_model)
-    2. Let the parsed models change any necessary settings
-    3. Load in the settings (logging config, triggers, etc)
-    4. Load the base dependencies configured from the App
+    1. Load the Injection System and base dependencies configured from the App
+    2. Get the run arguments and feed to the parser (base_parser_model)
+    3. Let the parsed models change any necessary settings
+    4. Reapply any settings that might have changed (logging)
+
+    5. Build the execution plan, e.g. the workflow plan
 
     """
 
@@ -41,31 +42,40 @@ class App:
     core_settings:ClassVar[type[CoreSettings]] = CoreSettings
     app_settings:ClassVar[type[AppSettings]] = AppSettings
 
-    fallback_logging: ClassVar[Settings] = FALLBACK_LOGGING  # until the args are parsed
-    logging_settings: ClassVar[Settings] = Settings()  # the app's real logging
-
-    BASE_DEPENDENCIES: ClassVar[tuple[type[Dependency], ...]] = ()
+    APP_DEPENDENCIES: ClassVar[tuple[type[Dependency], ...]] = (
+    )
+    BASE_DEPENDENCIES:tuple[type[Dependency], ...] = (
+        SettingsDependency, DirectoryDependency, LoggingDependency,
+    )
 
     def __init__(self):
-        self.plan = Plan()
-        self.scope = DependencyScope()
-        self.vars = Vars()
 
-    def pre_run(self):
-        self.fallback_logging.apply()
-        return DependencyScope()
+        # Add a log_event
+        scope = DependencyScope()
+        scope.provide(core=self.core_settings(), app=self.app_settings())
+        scope.load(InjectionDependency)
+        scope.load_all(self.BASE_DEPENDENCIES)
+        scope.load_all(self.APP_DEPENDENCIES)
+
+        self.scope = scope
+
 
     def parse_arguments(self, scope:DependencyScope, argv: list[str]):
+        # TODO: Use the dep version of the app and core on the settings
         args = sys.argv[1:] if argv is None else argv
-        core, app = self.core_settings(), self.app_settings()
+        # the loaded ones, not new ones: the hooks' changes have to reach everything that uses the settings
+        settings = self.scope.get(SettingsDependency)
+        core, app = settings.core, settings.app
         parsed_model, _ = self.base_parser_model.parse_from_command(args)
         parsed_model.set_settings(core, app, scope)
+        # again: the hooks may have changed the settings; an app can leave the dependency out
+        if LoggingDependency in self.scope:
+            self.scope.get(LoggingDependency).apply()
         return parsed_model, core, app
 
-
-    def load_settings(self):
-        # TODO: where to put all the logic for the loading?
+    def build_workflow_plan(self):
         pass
+
 
     def main(self,):
         scope = self.pre_run()

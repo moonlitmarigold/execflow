@@ -1,12 +1,32 @@
 import json
 import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated
 
+from cli_parser import Flag
 from pytest import fixture, raises
 from wide_events import LoggerNames, Settings, log_event
 
 from execflow import (
-    AppSettings, CoreSettings, DependencyScope, DirectoryDependency, LoggingDependency, SettingsDependency,
+    App, AppSettings, CoreSettings, DependencyScope, DirectoryDependency, ExecflowBaseArg, ExecflowParseModel,
+    LoggingDependency, SettingsDependency,
 )
+
+
+@dataclass(frozen=True)
+class DebugFlag(Flag, ExecflowBaseArg):
+    short: str = "d"
+    long: str = "debug"
+    optional: bool = True
+    default = False
+
+    def on_settings(self, core_settings, app_settings, scope):
+        app_settings.debug = True
+
+
+class Args(ExecflowParseModel):
+    debug: Annotated[bool, DebugFlag()]
 
 
 @fixture
@@ -118,3 +138,20 @@ def test_a_config_without_a_file_handler_is_kept():
 def test_needs_the_settings_first():
     with DependencyScope() as scope, raises(LookupError, match="SettingsDependency"):
         scope.load(LoggingDependency)
+
+
+def test_the_app_logs_while_parsing_and_applies_the_parsed_args(root):
+    class LoggedCore(CoreSettings):
+        root_path: Path = root
+
+    class LoggedApp(App):
+        base_parser_model = Args
+        core_settings = LoggedCore
+
+    app = LoggedApp()
+    assert not debug_is_on()
+
+    app.parse_arguments(app.scope, ["--debug"])
+    assert debug_is_on()
+    assert "parse_from_command" in messages(root / "recent_log.jsonl")
+    app.scope.close()
