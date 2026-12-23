@@ -2,5 +2,7 @@
 
 from .base import *
 
+from .directory import DirectoryDependency
 from .injection import InjectionDependency
+from .logging import LoggingDependency
 from .settings import SettingsDependency

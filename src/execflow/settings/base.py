@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict
+from wide_events import Settings
 
 class AppSettings(BaseModel):
     """
@@ -16,3 +17,4 @@ class AppSettings(BaseModel):
     engine:str = "main"
 
     debug:bool = False
+    logging_settings:Settings = Settings()
