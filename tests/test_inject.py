@@ -1,8 +1,10 @@
 import logging
+from contextvars import ContextVar
 
 from pytest import fixture, raises
 from wide_events import LoggerNames, log_event
 
+from execflow import ContextVarDependency, Dependency, DependencyScope, InjectionDependency
 from execflow.inject import InjectionSystem, resolve_name, inject_args
 from execflow.inject.error import InjectionDependencyNotLoaded, ArgumentNotLoaded
 
@@ -121,3 +123,122 @@ def test_the_event_names_the_injected_args_without_values(store, events):
 
     assert events[0]["injected"] == {"deploy": ["image", "password"]}
     assert "s3cr3t" not in str(events)
+
+
+class ImageDependency(Dependency):
+    def __init__(self, scope, image, tag):
+        self.scope, self.image, self.tag = scope, image, tag
+
+    @classmethod
+    def load(cls, scope, image, tag="latest"):
+        return cls(scope, image, tag)
+
+    def exit(self): ...
+
+
+class ChildImage(ImageDependency):
+    @classmethod
+    def load(cls, scope):
+        return super().load(scope)
+
+
+class PlainImage(ImageDependency):
+    """Switches the injection off for the `load()` it inherits."""
+
+    use_injection_system = False
+
+
+class PlainDefault(Dependency):
+    use_injection_system = False
+
+    def __init__(self, image):
+        self.image = image
+
+    @classmethod
+    def load(cls, scope, image="default"):
+        return cls(image)
+
+    def exit(self): ...
+
+
+class ImageVar(ContextVarDependency):
+    var = ContextVar("execflow.test.image")
+
+    @classmethod
+    def create(cls, scope, image):
+        return image
+
+
+def test_load_gets_the_scope_and_injected_args(store):
+    with DependencyScope() as scope:
+        loaded = scope.load(ImageDependency)
+        assert (loaded.scope, loaded.image, loaded.tag) == (scope, "web", "latest")
+
+
+def test_load_is_injected_through_super(store):
+    with DependencyScope() as scope:
+        assert scope.load(ChildImage).image == "web"
+
+
+def test_load_without_a_value_raises_and_loads_nothing():
+    with DependencyScope() as scope:
+        with raises(InjectionDependencyNotLoaded):
+            scope.load(ImageDependency)
+        assert ImageDependency not in scope
+
+
+def test_injection_can_be_switched_off(store):
+    with DependencyScope() as scope:
+        assert scope.load(PlainDefault).image == "default"
+        with raises(TypeError, match="image"):
+            scope.load(PlainImage)
+
+
+def test_create_of_a_context_var_dependency_is_injected(store):
+    with DependencyScope() as scope:
+        scope.load(ImageVar)
+        assert ImageVar.current() == "web"
+
+
+def test_the_event_keeps_the_injected_args_of_every_load(store, events):
+    @log_event
+    def load_both():
+        with DependencyScope() as scope:
+            scope.load_all([ImageDependency, ImageVar])
+
+    load_both()
+    assert events[0]["injected"] == {"ImageDependency.load": ["image"], "ImageVar.create": ["image"]}
+
+
+def test_provide_opens_the_store_until_the_scope_closes():
+    with DependencyScope() as scope:
+        scope.provide(image="web")
+        assert InjectionDependency in scope
+        assert scope.load(ImageDependency).image == "web"
+    assert not InjectionSystem.is_init()
+
+
+def test_the_injection_dependency_opens_an_empty_store():
+    with DependencyScope() as scope:
+        scope.load(InjectionDependency)
+        with raises(ArgumentNotLoaded, match="'image'"):
+            scope.load(ImageDependency)
+
+
+def test_provide_replaces_values_and_keeps_none():
+    with DependencyScope() as scope:
+        scope.provide(config={"a": 1}, tag="v1")
+        scope.provide(config={"b": 2}, image=None)
+        assert resolve_name("config") == {"b": 2}
+        assert resolve_name("image") is None
+        assert resolve_name("tag") == "v1"
+
+
+def test_a_child_scope_provides_into_the_store_of_its_parent():
+    with DependencyScope() as run:
+        run.provide(image="web")
+        with DependencyScope(parent=run) as workflow:
+            workflow.provide(tag="v2")
+            assert InjectionDependency not in workflow.loaded
+            assert workflow.load(ImageDependency).tag == "v2"
+        assert resolve_name("tag") == "v2"

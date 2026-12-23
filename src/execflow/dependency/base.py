@@ -4,10 +4,13 @@ from collections import deque
 from collections.abc import Iterable, Iterator
 from contextlib import ExitStack
 from contextvars import ContextVar, Token
+from functools import wraps
 from graphlib import TopologicalSorter
 from typing import Any, ClassVar, Self
 
 import structlog
+
+from ..inject import InjectionSystem, inject_args
 
 logger = structlog.get_logger(__name__)
 
@@ -15,11 +18,20 @@ logger = structlog.get_logger(__name__)
 class Dependency:
     """Base for what execs depend on: data sources, connections or run state.
 
-    Subclassing registers the class in `registry` under its import path.
+    Subclassing registers the class in `registry` under its import path. `load()` takes the scope first; its other
+    arguments are filled by name from the `InjectionSystem`, also when it is called through `super()`::
+
+        class Repo(Dependency):
+            @classmethod
+            def load(cls, scope, repo_url, branch="main"): ...
+
+        InjectionSystem: {repo_url: "git@host:app"}
+        scope.load(Repo) -> Repo.load(scope, repo_url="git@host:app")
 
     Attributes:
         registry: Every subclass by its import path.
         DEPENDS_ON: The dependencies a scope must load before this one.
+        use_injection_system: Whether the arguments of `load()` are injected; False calls it as it is written.
 
     Raises:
         ValueError: If a subclass with the same import path is already registered.
@@ -29,12 +41,31 @@ class Dependency:
 
     DEPENDS_ON: ClassVar[tuple[type["Dependency"], ...]] = ()
 
+    use_injection_system: ClassVar[bool] = True
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
+        cls._inject_into("load")
         path = cls.import_path()
         if path in Dependency.registry:
             raise ValueError(f"dependency {path!r} is already registered")
         Dependency.registry[path] = cls
+
+    @classmethod
+    def _inject_into(cls, name: str):
+        """Replaces the classmethod `name` that this class defines with one whose arguments are injected."""
+        method = cls.__dict__.get(name)
+        if not isinstance(method, classmethod):
+            return  # inherited, so the class that defines it already did this
+        plain, injected = method.__func__, inject_args(method.__func__)
+
+        @wraps(plain)
+        def call(owner, *args, **kwargs):
+            # read per call: a subclass can switch the injection off for a method it inherits
+            func = injected if owner.use_injection_system else plain
+            return func(owner, *args, **kwargs)
+
+        setattr(cls, name, classmethod(call))
 
     @classmethod
     def import_path(cls) -> str:
@@ -149,6 +180,7 @@ class DependencyScope:
 
         Raises:
             LookupError: If something in its `DEPENDS_ON` isn't loaded yet; `resolve()` gives the order.
+                Also if `cls.load()` needs an argument that the `InjectionSystem` has no value for.
             ValueError: If a different loaded dependency has the same class name, so `scope.<name>` would be
                 ambiguous.
         """
@@ -167,6 +199,25 @@ class DependencyScope:
         logger.info("dependency_loaded", dependency=cls.import_path())
         return obj
 
+    def provide(self, /, **values: Any):
+        """Stores `values` for injection by name; a name that is already stored is replaced.
+
+        Loads the `InjectionDependency` into this scope if neither it nor a parent has it::
+
+            scope.provide(repo_url="git@host:app")
+            scope.load(Repo) -> Repo.load(scope, repo_url="git@host:app")
+
+        The store is shared: what a child scope provides stays until the scope that loaded the store closes.
+        """
+        # imported here: injection.py builds on this module
+        from .injection import InjectionDependency
+
+        self.load(InjectionDependency)
+        # not InjectionSystem.set(): it would drop None and merge a dict into the one already stored
+        InjectionSystem.get().update(values)
+        # the names only: a value may be a secret
+        logger.info("injection_provided", names=list(values))
+
     def load_all(self, deps: Iterable[type[Dependency]]):
         """Loads `deps` and their `DEPENDS_ON` chains, prerequisites first."""
         for cls in self.resolve(deps):
@@ -182,8 +233,8 @@ class ContextVarDependency(Dependency):
     """Base for a dependency whose value lives in a `ContextVar` while it's loaded.
 
     So code that has no scope at hand can read it with `current()`, e.g. a pydantic validator while the CLI is
-    parsed. A subclass sets `var` and overrides `create()`. The reset token stays on the loaded instance, so
-    `exit()` restores exactly what `load()` replaced.
+    parsed. A subclass sets `var` and overrides `create()`, whose arguments are injected like those of `load()`.
+    The reset token stays on the loaded instance, so `exit()` restores exactly what `load()` replaced.
 
     Attributes:
         var: The context variable that holds the value while the dependency is loaded.
@@ -192,6 +243,10 @@ class ContextVarDependency(Dependency):
     """
 
     var: ClassVar[ContextVar]
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        cls._inject_into("create")
 
     def __init__(self, value: Any, token: Token):
         self.value = value

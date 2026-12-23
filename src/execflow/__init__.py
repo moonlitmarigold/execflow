@@ -1,6 +1,6 @@
 """Plans of serializable execs, run as workflows with ordered dependency loading."""
 
-from .dependency import ContextVarDependency, Dependency, DependencyScope
+from .dependency import ContextVarDependency, Dependency, DependencyScope, InjectionDependency
 from .execs import Exec, FunctionExec, PrintResult, SelectExec, SysExec, WriteFile
 from .engine import Engine
 from .pipeline import Pipeline
