@@ -3,3 +3,4 @@
 from .base import *
 
 from .injection import InjectionDependency
+from .settings import SettingsDependency
