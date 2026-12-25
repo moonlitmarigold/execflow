@@ -2,7 +2,7 @@ from graphlib import TopologicalSorter
 from itertools import chain, product
 from termlog import debug, LogClass
 
-from ..dependency import DependencyScope
+from ..core import DependencyScope
 from ..plan import Plan
 from ..runtime import SyncRuntime
 from ..vars import Vars

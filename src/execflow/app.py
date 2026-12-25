@@ -2,7 +2,7 @@ from typing import ClassVar
 
 from .results import WorkflowResult
 from .workflow import WorkflowPlan
-from .dependency import Dependency, DependencyScope
+from .core import Dependency, DependencyScope, InjectionDependency
 from wide_events import *
 from .plan import Plan
 from .engine import Engine
@@ -14,7 +14,6 @@ import sys
 from wide_events import Settings
 from .settings import FALLBACK_LOGGING
 from .dependency.directory import DirectoryDependency
-from .dependency.injection import InjectionDependency
 from .dependency.logging import LoggingDependency
 from .dependency.settings import SettingsDependency
 

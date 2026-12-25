@@ -1,7 +1,7 @@
 from cli_parser import BaseParseModel
 from dataclasses import dataclass
 from .settings import CoreSettings, AppSettings
-from .dependency import DependencyScope
+from .core import DependencyScope
 
 class ExecflowBaseArg:
     """

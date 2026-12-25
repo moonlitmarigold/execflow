@@ -5,8 +5,8 @@ from pytest import fixture, raises
 from wide_events import LoggerNames, log_event
 
 from execflow import ContextVarDependency, Dependency, DependencyScope, InjectionDependency
-from execflow.inject import InjectionSystem, resolve_name, inject_args
-from execflow.inject.error import InjectionDependencyNotLoaded, ArgumentNotLoaded
+from execflow.core.inject import InjectionSystem, resolve_name, inject_args
+from execflow.core.inject.error import InjectionDependencyNotLoaded, ArgumentNotLoaded
 
 
 @fixture

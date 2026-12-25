@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from ..folder_structure import DirectoryStructure
-from .base import Dependency, DependencyScope
+from ..core import Dependency, DependencyScope
 from .logging import LoggingDependency
 from .settings import SettingsDependency
 

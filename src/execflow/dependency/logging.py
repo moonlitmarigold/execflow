@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Self
 
-from .base import Dependency, DependencyScope
+from ..core import Dependency, DependencyScope
 from .settings import SettingsDependency
 
 

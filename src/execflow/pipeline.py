@@ -5,7 +5,7 @@ from typing import ClassVar, Self
 import structlog
 from termlog import divider
 
-from .dependency import Dependency, DependencyScope
+from .core import Dependency, DependencyScope
 from .plan import Plan
 from .engine import Engine
 from .vars import Vars

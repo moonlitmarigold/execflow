@@ -9,7 +9,7 @@ from uuid import UUID
 from functools import wraps
 
 from ..workflow import WorkflowPlan
-from ..dependency import DependencyScope
+from ..core import DependencyScope
 from ..vars import Vars
 from ..execs import Exec, ExecCheck
 from ..results import Status, ExecResult, WorkflowResult, SingleCheckResult, MultiCheckResult, RuntimeResult

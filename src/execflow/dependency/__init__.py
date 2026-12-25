@@ -1,8 +1,5 @@
-"""Dependencies that execs need and the scopes that load them in order."""
-
-from .base import *
+"""The dependencies that every app gets: its settings, logging and directory."""
 
 from .directory import DirectoryDependency
-from .injection import InjectionDependency
 from .logging import LoggingDependency
 from .settings import SettingsDependency

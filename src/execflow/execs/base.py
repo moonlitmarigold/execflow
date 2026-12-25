@@ -10,7 +10,7 @@ import traceback
 from pydantic import ImportString, TypeAdapter
 from rich.text import Text
 
-from ..dependency import Dependency, DependencyScope
+from ..core import Dependency, DependencyScope
 from ..terminal import TerminalDependency
 from ..vars import Vars
 

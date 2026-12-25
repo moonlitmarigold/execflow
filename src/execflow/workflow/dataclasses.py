@@ -7,7 +7,7 @@ from itertools import chain
 from pydantic import ImportString, TypeAdapter
 from functools import cached_property
 
-from execflow.dependency import Dependency
+from execflow.core import Dependency
 from execflow.execs import IMPORT_PATH, Exec, ExecCheck, Checks
 
 DEPENDENCY_PATHS = TypeAdapter(list[ImportString[type]])

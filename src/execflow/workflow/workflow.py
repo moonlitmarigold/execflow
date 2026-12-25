@@ -7,7 +7,7 @@ from itertools import chain
 
 from pydantic import ImportString, TypeAdapter
 
-from execflow.dependency import Dependency
+from execflow.core import Dependency
 from execflow.execs import IMPORT_PATH, Exec
 from .dataclasses import WorkflowPlan
 from ..execs import ExecCheck

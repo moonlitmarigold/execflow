@@ -3,7 +3,7 @@
 from rich.console import Console, RenderableType
 from termlog import Terminal
 
-from .dependency import Dependency, DependencyScope
+from .core import Dependency, DependencyScope
 
 
 class TerminalDependency(Dependency):

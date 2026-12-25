@@ -8,7 +8,7 @@ from execflow import (
     App, AppSettings, CoreSettings, Dependency, DependencyScope, ExecflowBaseArg, ExecflowParseModel,
     SettingsDependency,
 )
-from execflow.inject import ArgumentNotLoaded
+from execflow.core.inject import ArgumentNotLoaded
 
 
 class Core(CoreSettings):

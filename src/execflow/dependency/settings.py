@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from ..settings import AppSettings, CoreSettings
-from .base import Dependency, DependencyScope
+from ..core import Dependency, DependencyScope
 
 
 @dataclass
