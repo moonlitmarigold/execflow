@@ -2,5 +2,6 @@
 
 from .dependency import ContextVarDependency, Dependency, DependencyScope, InjectionDependency
 from .exec import IMPORT_PATH, Exec
+from .flow import Flow, Group, Sequence
 from .function import FunctionExec
 from .inject import ArgumentNotLoaded, InjectionDependencyNotLoaded, InjectionSystem, inject_args, resolve_name
