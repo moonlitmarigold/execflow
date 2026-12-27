@@ -16,6 +16,3 @@ class CoreSettings(BaseModel):
     # by the app's name, e.g. ~/.local/state/Execflow: the same folder no matter where the app is started
     root_path:Path = Field(default_factory=lambda settings: user_state_path(settings["name"]))
     structure:type[DirectoryStructure] = DirectoryStructure
-
-    def return_sample(self):
-        pass
