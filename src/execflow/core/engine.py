@@ -1,3 +1,5 @@
+"""The engine that runs execs through a stack of layers and turns their errors into results."""
+
 from .dependency import DependencyScope, InjectionDependency
 from .inject import inject_args
 from .exec import Exec
@@ -11,6 +13,16 @@ from wide_events.results import ExceptionResult, ExecResult
 
 @dataclass
 class ExecInfo:
+    """What a layer gets to know about the exec it runs.
+
+    Attributes:
+        engine: The engine that runs the exec.
+        scope: The scope the outputs are provided to.
+        _exec: The exec or flow to run.
+        exec_type: The entry of `BaseEngine.EXEC_TYPES` the exec matched.
+        is_flow: Whether the exec is a `Flow`.
+    """
+
     engine: "BaseEngine"
     scope: DependencyScope
     _exec: Flow | Exec
@@ -19,22 +31,31 @@ class ExecInfo:
 
 
 class Layer:
+    """One step around the run of an exec; subclasses override `run_exec()` and call `get_result` to go on.
+
+    Attributes:
+        get_result: The next layer's `run_exec()`, or the innermost function.
+    """
 
     def __init__(self, get_result):
         self.get_result = get_result
 
     def run_exec(self, exec_info:ExecInfo):
+        """Returns the result of the next layer."""
         return self.get_result(exec_info)
 
 class FlowHandler:
+    """Tells flows and plain execs apart."""
 
     @staticmethod
     def is_flow_type(_exec):
+        """Returns whether the class `_exec` is a `Flow`."""
         if issubclass(_exec, Flow):
             return True
         return False
 
 class LogicHandler:
+    """Checks an exec before it runs; a draft that accepts everything."""
 
     def verify_exec_logic(self, _type, start_exec):
         """
@@ -47,11 +68,17 @@ class LogicHandler:
         return True
 
 class LayerHandler:
+    """Wraps a function in the layers of an engine.
+
+    Attributes:
+        stacks: The layer classes, outermost first.
+    """
 
     def __init__(self, stacks:tuple[type[Layer],]):
         self.stacks = stacks
 
     def build_layers(self, func:Callable):
+        """Returns `func` wrapped in the layers, or `func` itself without any."""
         if not self.stacks:
             return func
         for stack in reversed(self.stacks):
@@ -60,8 +87,16 @@ class LayerHandler:
 
 @dataclass
 class BaseEngine:
-    """
+    """Runs execs with injected arguments and provides their outputs to its scope.
 
+    The scope is open from the start; close it with `with engine.scope:`.
+
+    Attributes:
+        LAYERS: The layer classes around every exec, outermost first.
+        LOGIC_HANDLER: The class that checks an exec before it runs.
+        FLOW_HANDLER: The class that tells flows and plain execs apart.
+        LAYER_HANDLER: The class that builds the layers.
+        EXEC_TYPES: The classes an exec is matched against, in order.
     """
 
     LAYERS:tuple = tuple()
@@ -81,6 +116,11 @@ class BaseEngine:
         self.layer_handler = self.LAYER_HANDLER(self.LAYERS)
 
     def return_exec_type(self, unknown_exec:Flow | Exec):
+        """Returns the first of `EXEC_TYPES` that `unknown_exec` is an instance of.
+
+        Raises:
+            UnknownExecType: If it matches none of them.
+        """
         for _type in self.EXEC_TYPES:
             if isinstance(unknown_exec, _type):
                 return _type
@@ -130,6 +170,7 @@ class BaseEngine:
     @staticmethod
     @log_event
     def run_exec(exec_info:ExecInfo):
+        """Runs the exec and returns its `ExecResult`; an exception becomes a failed result."""
         _exec, engine = exec_info._exec, exec_info.engine
         name:str = _exec.exec_name
         try:
