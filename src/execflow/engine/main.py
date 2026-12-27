@@ -1,3 +1,6 @@
+"""The engine that loads a plan's dependencies and hands its workflows to a runtime."""
+
+import json
 from graphlib import TopologicalSorter
 from itertools import chain, product
 from termlog import debug, LogClass
@@ -71,7 +74,7 @@ class Engine(LogClass):
         # 4. Run (a)sync all the workflows (threads and mp later) -> Config
         workflow_plan = {_id:w.workflow_plan for _id, w in self.workflows.items()}
         with self.return_runtime(workflows, workflow_plan, self.scope, self.vars) as runtime:
-            runtime.run()
+            result = runtime.run()
 
         # 5. Exit
-
+        print(json.dumps(result.dump(), indent=4))
