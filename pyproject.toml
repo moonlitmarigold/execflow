@@ -16,11 +16,24 @@ dependencies = [
     "wide-events[log]>=0.1.0",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.9",
+]
+
 [tool.uv.sources]
-cli-parser = { workspace = true }
-filespec = { workspace = true }
+cli-parser = { path = "../cli-parser", editable = true }
+filespec = { path = "../filespec", editable = true }
 wide-events = { git = "https://github.com/moonlitmarigold/wide-events" }
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 120
