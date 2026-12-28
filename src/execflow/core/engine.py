@@ -159,8 +159,10 @@ class BaseEngine:
         exec_info = ExecInfo(self, self.scope, _exec, exec_type, is_flow_type)
 
         # Create exec function
-
-        func = self.run_exec
+        if is_flow_type:
+            func = lambda _:1
+        else:
+            func = self.run_exec
 
         # Determine the handling
         top_layer_function = self.layer_handler.build_layers(func)
