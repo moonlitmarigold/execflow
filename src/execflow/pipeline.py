@@ -9,6 +9,7 @@ from .core import Dependency, DependencyScope
 from .plan import Plan
 from .engine import Engine
 from .vars import Vars
+#from .conf import Config
 
 logger = structlog.get_logger(__name__)
 
@@ -27,13 +28,11 @@ class Pipeline:
         vars: The run's vars, which every workflow reads through to.
     """
 
-    RUN_DEPENDENCIES: ClassVar[tuple[type[Dependency], ...]] = ()
-
-    def __init__(self):
-        self.logger = logger.bind(pipeline=type(self).__name__)
+    def __init__(self, config:Config):
         self.plan = Plan()
         self.scope = DependencyScope()
         self.vars = Vars()
+        self.config = config
 
     def __enter__(self) -> Self:
         divider("Init")

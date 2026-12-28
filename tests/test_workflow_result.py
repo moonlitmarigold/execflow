@@ -28,6 +28,8 @@ def test_result_keeps_the_plan_and_timing():
     workflow = ExecWorkflow().add(FunctionExec(Steps, "ok"))
     result = run(workflow)
 
+    print(result)
+
     assert result.workflow_plan.id == workflow.id
     assert result.started_at.tzinfo is not None
     assert result.duration_ms >= 0

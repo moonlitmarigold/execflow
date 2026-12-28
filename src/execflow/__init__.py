@@ -4,7 +4,7 @@ from .core import ContextVarDependency, Dependency, DependencyScope, InjectionDe
 from .dependency import DirectoryDependency, LoggingDependency, SettingsDependency
 from .execs import Exec, FunctionExec, PrintResult, SelectExec, SysExec, WriteFile
 from .engine import Engine
-from .pipeline import Pipeline
+#from .pipeline import Pipeline
 from .plan import Plan
 from .terminal import TerminalDependency
 from .vars import Vars
