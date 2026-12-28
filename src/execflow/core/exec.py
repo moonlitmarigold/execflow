@@ -73,6 +73,10 @@ class Exec:
             return ()
         return (self.output,) if isinstance(self.output, str) else tuple(self.output)
 
+    def needs(self) -> tuple[type, ...]:
+        """Returns the dependencies that must be loaded before the exec runs: its `NEEDS`."""
+        return tuple(self.NEEDS)
+
     def named_outputs(self, result: Any) -> dict[str, Any]:
         """Returns `result`, the return value of `run()`, as the values to provide by name.
 

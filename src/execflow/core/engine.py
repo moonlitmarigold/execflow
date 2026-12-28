@@ -141,7 +141,8 @@ class BaseEngine:
         # Raises if logic does not match
         self.logic_handler.verify_exec_logic(exec_type, start_exec)
 
-        #TODO: Load dependencies recursively
+        # the NEEDS of every nested step, then their DEPENDS_ON chains; what the scope already has is skipped
+        self.scope.load_all(start_exec.needs())
 
     def build_stack(self,):
         pass

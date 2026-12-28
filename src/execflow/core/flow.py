@@ -112,6 +112,21 @@ class Flow(Exec):
             provided.update(step.outputs())
         return tuple(needed)
 
+    def needs(self) -> tuple[type, ...]:
+        """Returns the `NEEDS` of the flow and of all its steps, each once, also those of nested flows and hooks::
+
+            Sequence("deploy", (Build(), Group("ship", (Push(),))), on_teardown=(Notify(),))
+
+            Build:  NEEDS = (Repo,)
+            Push:   NEEDS = (Repo, Registry)
+            Notify: NEEDS = (Mail,)
+            needs()      -> (Repo, Registry, Mail)
+
+        Only what the steps declare: the `DEPENDS_ON` chains are followed by `DependencyScope.load_all()`.
+        """
+        steps = (*self.body, *self.on_verify, *self.on_teardown)
+        return tuple(dict.fromkeys((*super().needs(), *(need for step in steps for need in step.needs()))))
+
 
 @dataclass(frozen=True)
 class Sequence(Flow):
