@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 import pytest
-from execflow import FunctionExec as OldFunctionExec
 from execflow.core import Exec, Flow, FunctionExec, Group, Sequence
 
 
@@ -78,7 +77,7 @@ def test_steps_must_be_a_tuple_of_core_execs(attr):
     with pytest.raises(TypeError, match=f"{attr} of deploy must be a tuple"):
         Sequence("deploy", **{attr: A})
     with pytest.raises(TypeError, match=f"{attr} of deploy must hold execs from execflow.core"):
-        Sequence("deploy", **{attr: (OldFunctionExec,)})
+        Sequence("deploy", **{attr: (object(),)})
 
 
 def test_flows_are_hashable_and_compare_by_their_fields():

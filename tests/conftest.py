@@ -2,18 +2,18 @@ import logging
 import tempfile
 
 import pytest
-from termlog import LogConfig
+import structlog
 from wide_events import LoggerNames, Settings
 
 
-# console only and warnings up: tests stay quiet and never write a log file
-class QuietLogConfig(LogConfig):
-    name = "execflow-tests"
-
-
+# as App does: otherwise a scope without an app logs to stdout
 @pytest.fixture(autouse=True)
-def quiet_logging():
-    QuietLogConfig.configure()
+def structlog_to_logging():
+    structlog.configure(
+        processors=[structlog.stdlib.render_to_log_kwargs],
+        wrapper_class=structlog.stdlib.BoundLogger,
+        logger_factory=structlog.stdlib.LoggerFactory(),
+    )
 
 
 # keep the files an App creates (`root_path`, the startup log) out of the user's state folder, /tmp and the repo

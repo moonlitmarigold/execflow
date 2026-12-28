@@ -1,16 +1,12 @@
 from typing import ClassVar
 
-from .results import WorkflowResult
-from .workflow import WorkflowPlan
 from .core import Dependency, DependencyScope, InjectionDependency
 from wide_events import *
-from .plan import Plan
-from .engine import Engine
-from .vars import Vars
 from .settings import CoreSettings, AppSettings
 from .args import ExecflowParseModel
 from dataclasses import dataclass
 import sys
+import structlog
 from wide_events import Settings
 from .settings import FALLBACK_LOGGING
 from .dependency.directory import DirectoryDependency
@@ -48,6 +44,13 @@ class App:
     )
 
     def __init__(self):
+
+        # the core logs through structlog, which prints to stdout until it is told to use the stdlib loggers
+        structlog.configure(
+            processors=[structlog.stdlib.render_to_log_kwargs],
+            wrapper_class=structlog.stdlib.BoundLogger,
+            logger_factory=structlog.stdlib.LoggerFactory(),
+        )
 
         # Add a log_event
         scope = DependencyScope()

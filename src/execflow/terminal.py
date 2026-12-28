@@ -1,7 +1,7 @@
 """The terminal dependency that execs print messages and results through."""
 
 from rich.console import Console, RenderableType
-from termlog import Terminal
+from wide_events.terminal import Terminal
 
 from .core import Dependency, DependencyScope
 

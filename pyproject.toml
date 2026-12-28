@@ -1,7 +1,7 @@
 [project]
 name = "execflow"
 version = "0.1.0"
-description = "Plans of serializable execs, run as workflows with ordered dependency loading"
+description = "Execs and flows with injected arguments and ordered dependency loading"
 authors = [
     { name = "moonlitmarigold", email = "moonlitmarigold12@gmail.com" }
 ]
@@ -13,14 +13,13 @@ dependencies = [
     "pydantic>=2.13.5",
     "rich>=15.0.0",
     "structlog>=26.1.0",
-    "termlog",
     "wide-events[log]>=0.1.0",
 ]
 
 [tool.uv.sources]
-termlog = { workspace = true }
 cli-parser = { workspace = true }
 filespec = { workspace = true }
+wide-events = { git = "https://github.com/moonlitmarigold/wide-events" }
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
