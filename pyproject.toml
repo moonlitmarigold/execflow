@@ -23,9 +23,9 @@ dev = [
 ]
 
 [tool.uv.sources]
-cli-parser = { path = "../cli-parser", editable = true }
-filespec = { path = "../filespec", editable = true }
 wide-events = { git = "https://github.com/moonlitmarigold/wide-events" }
+cli-parser = { git = "https://github.com/moonlitmarigold/cli-parser" }
+filespec = { git = "https://github.com/moonlitmarigold/filespec" }
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]

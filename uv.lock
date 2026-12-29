@@ -92,23 +92,10 @@ wheels = [
 [[package]]
 name = "cli-parser"
 version = "0.1.0"
-source = { editable = "../cli-parser" }
+source = { git = "https://github.com/moonlitmarigold/cli-parser#72cc27a42008a2b14bf20fc5fcfdafb4151ff4ea" }
 dependencies = [
     { name = "pydantic" },
     { name = "wide-events" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pydantic", specifier = ">=2.13.5" },
-    { name = "wide-events", git = "https://github.com/moonlitmarigold/wide-events" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "ruff", specifier = ">=0.16.9" },
-    { name = "wide-events", extras = ["log"], git = "https://github.com/moonlitmarigold/wide-events" },
 ]
 
 [[package]]
@@ -142,8 +129,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cli-parser", editable = "../cli-parser" },
-    { name = "filespec", editable = "../filespec" },
+    { name = "cli-parser", git = "https://github.com/moonlitmarigold/cli-parser" },
+    { name = "filespec", git = "https://github.com/moonlitmarigold/filespec" },
     { name = "platformdirs", specifier = ">=4.16.0" },
     { name = "pydantic", specifier = ">=2.13.5" },
     { name = "rich", specifier = ">=15.0.0" },
@@ -160,7 +147,7 @@ dev = [
 [[package]]
 name = "filespec"
 version = "0.1.0"
-source = { editable = "../filespec" }
+source = { git = "https://github.com/moonlitmarigold/filespec#1129ce1164c92843721be63aecf63425ecb43959" }
 dependencies = [
     { name = "blake3" },
     { name = "fsspec" },
@@ -169,24 +156,6 @@ dependencies = [
     { name = "python-magic" },
     { name = "universal-pathlib" },
     { name = "wide-events" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "blake3", specifier = ">=1.0.11" },
-    { name = "fsspec", specifier = ">=2026.9.0" },
-    { name = "parse", specifier = ">=1.22.4" },
-    { name = "phx-class-registry", specifier = ">=5.2.2" },
-    { name = "python-magic", specifier = ">=0.4.27" },
-    { name = "universal-pathlib", specifier = ">=0.3.10" },
-    { name = "wide-events", git = "https://github.com/moonlitmarigold/wide-events" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "ruff", specifier = ">=0.16.9" },
-    { name = "wide-events", extras = ["log"], git = "https://github.com/moonlitmarigold/wide-events" },
 ]
 
 [[package]]
@@ -514,7 +483,7 @@ wheels = [
 [[package]]
 name = "wide-events"
 version = "0.1.0"
-source = { git = "https://github.com/moonlitmarigold/wide-events#8a35dfb0853d13efcfa017910805db603e690195" }
+source = { git = "https://github.com/moonlitmarigold/wide-events#1d07c3853aa3b2ccc07e91aa625a7d83b1efe202" }
 
 [package.optional-dependencies]
 log = [
