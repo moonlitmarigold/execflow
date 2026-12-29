@@ -38,7 +38,11 @@ class BuildImage(Exec):
   these keys). `named_outputs(result)` turns both into `{name: value}`.
 - **[decided]** An exec doesn't catch errors, measure time, log or show progress (engine), doesn't know its order
   (group), and doesn't set up shared things (`Dependency`).
-- **[proposed]** A check is an exec that counts as failed if it returns something falsy.
+- **[decided]** A check is an exec that counts as failed if it returns something falsy: `Check` and `FunctionCheck` in
+  `core/check.py`, built 2026-12-29. Checks get a handler of their own, for the most room to customize; until it is
+  built, they run like any exec and a falsy return isn't a failure yet.
+- **[decided]** Timing the execs belongs to a layer, not to the engine. The results already have `started_at` and
+  `duration_ms`; the layer isn't built.
 - **[proposed]** The needs of a plan are checked before it runs: every `run()` argument without a default must be
   provided or be the `output` of an earlier exec.
 - **[proposed]** Serializing is optional: an exec can be dumped if its fields can.
@@ -65,14 +69,42 @@ class BuildImage(Exec):
 execflow.
 
 - `Flow(Exec)`: an exec made of execs, the base of `Group` and `Sequence`, see [Groups](#groups).
-- `Engine`: `run` (hooks, errors to results), `drive` (starts the steps a `flow()` yields), `call` (how one exec is
-  called, e.g. with injection), `on_start` / `on_finish` (progress, logging).
+- `Engine`: runs one exec or flow through the layers; a `FlowHandler` drives the flows, see
+  [Engine and FlowHandler](#engine-and-flowhandler).
 - One result tree replaces `WorkflowResult` and `RuntimeResult`.
-- App, engine and workflow become groups; the runtimes become engines that override `drive`. The app is two of them,
+- App, engine and workflow become groups; the runtimes become engines with their own handlers. The app is two of them,
   see [Two-phase startup](#two-phase-startup).
 - The app turns a failed result into an error message and an exit code, as the engine catches every error.
-- One log event per run with the whole result tree: nested `log_event` calls are stored under the function name, so
-  sibling execs would overwrite each other.
+- One log event per run with the whole result tree: nested `log_event` calls are kept in the list
+  `nested_events`, so sibling execs don't overwrite each other (since wide-events 3cf4871).
+
+### Engine and FlowHandler
+
+Suggested on 2026-12-27, decided on 2026-12-28. The `FlowHandler` in `core/engine.py` is built and
+runs one step at a time; the `ResourceHandler` is an empty class.
+
+- **[decided]** The flow decides what runs next, the `FlowHandler` drives it, and the engine runs each exec:
+
+  | Part | Job |
+  |---|---|
+  | `Flow.flow()` | decides the order: yields the steps to start now, returns whether the flow is ok |
+  | `FlowHandler` | starts the yielded steps through the engine, waits for the next one to finish, sends `(step, result)` back, runs `on_verify` and `on_teardown`, and builds the result of the flow |
+  | `BaseEngine` | tells flows from plain execs, wraps both in the layers, runs a plain exec: injection, outputs, errors to results |
+  | `ResourceHandler` | limits how many execs run at once |
+
+- **[decided]** The engine and the `FlowHandler` call each other, so nested flows need nothing extra:
+
+  ```text
+  engine.run(flow) -> layers -> FlowHandler -> engine.run(step) for each yielded step
+  engine.run(exec) -> layers -> run_exec(exec)
+  ```
+
+- **[decided]** Only plain execs take a slot of the `ResourceHandler`. A flow that holds the last slot while it waits for
+  its own steps deadlocks; reproduced on 2026-12-27 with a pool of one worker.
+- **[decided]** So the limit can't be a layer that treats both alike, as the layers wrap flows too.
+- **[decided]** A layer declares the dependencies it reads through the scope in `NEEDS`, like an exec. The engine loads
+  them when it is created, right after the injection, so they exit last. The core stays free of the UI: a report layer
+  brings the `TerminalDependency` itself. Built on 2026-12-28.
 
 ### Two-phase startup
 
@@ -110,8 +142,8 @@ From 2026-12-27. Checked with stand-in dependencies and direct `run_exec()` call
 
 ### Groups
 
-From 2026-12-27. `Flow`, `Group` and `Sequence` are built in `core/flow.py`; the engine that drives them isn't. A sketch
-with threads worked, but without injection and outputs.
+From 2026-12-27. `Flow`, `Group` and `Sequence` are built in `core/flow.py`, and the `FlowHandler`
+drives them since 2026-12-28. A sketch with threads worked, but without injection and outputs.
 
 - **[decided]** Two basic kinds, both made of execs, groups or sequences:
 
@@ -148,7 +180,9 @@ with threads worked, but without injection and outputs.
 - **[decided]** Every group and sequence can have `on_verify` and `on_teardown`, so each level can have its own.
 - **[proposed]** They are fields that hold execs, not registered callbacks, so they are hashed, dumped and reported.
   `on_verify` runs only if the steps were ok, and a failed one fails the group. `on_teardown` always runs once the
-  group started, also on Ctrl-C. The engine runs both, the same way for every kind.
+  group started, also on Ctrl-C. The `FlowHandler` runs both, the same way for every kind.
+- **[decided]** The checks in `on_verify` run as a `Group` since 2026-12-29, so one run shows every failed check. Two
+  checks with the same output are rejected when the flow is created.
 - **[proposed]** The engine reports the steps of the body that never ran as skipped.
 - **[decided]** Every group can have its own name. This replaces the fixed phases `setup`, `exec`, `verify` and
   `teardown` of `WorkflowPlan`: names and the two hooks cover them.
@@ -161,6 +195,8 @@ with threads worked, but without injection and outputs.
   `flow()` can't be. The hash covers the definition of a loop; how often it ran belongs in the result.
 - **[open]** The number of steps of a loop isn't known before it ran, so a progress bar has to grow or count only the
   top level.
+- **[proposed]** A failed teardown step fails the group, as something was left behind; the other teardown steps still
+  run. Built this way on 2026-12-28.
 - **[decided]** A teardown step whose input was never provided, because the step that provides it failed, is skipped.
   A step that creates something and then fails has to clean up itself.
 
