@@ -9,6 +9,8 @@ from pydantic import PlainSerializer
 
 from .exec import Exec
 
+from .error import OrderingCantResolve
+
 # a step in JSON, with the fields of its own class instead of only those of Exec
 Step = Annotated[Exec, PlainSerializer(lambda step: step.dump())]
 
@@ -202,10 +204,7 @@ class Group(Flow):
         for index, step in enumerate(self.body):
             for name in step.outputs():
                 if name in providers:
-                    raise ValueError(
-                        f"{self.body[providers[name]].exec_name} and {step.exec_name} in {self.exec_name} both "
-                        f"provide {name!r}, so it isn't clear which one the other steps get"
-                    )
+                    raise OrderingCantResolve(self.body[providers[name]].exec_name, step.exec_name, self.exec_name, name)
                 providers[name] = index
 
         graph = {
