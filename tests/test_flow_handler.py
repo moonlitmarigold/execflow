@@ -87,16 +87,30 @@ def test_failed_body_skips_the_rest_and_verify_but_not_the_teardown():
     ])
 
 
-def test_failed_check_fails_the_flow_and_skips_later_checks():
+def test_failed_check_fails_the_flow_but_not_the_other_checks():
     result = run(Sequence("deploy", (Step("build"),), on_verify=(fail("check"), Step("check2")),
                           on_teardown=(Step("clean"),)))
 
-    assert ran == ["build", "check", "clean"]
+    assert ran == ["build", "check", "check2", "clean"]
     assert tree(result) == ("deploy", "failed", [
         ("build", "success"),
-        ("verify", "failed", [("check", "failed"), ("check2", "skipped")]),
+        ("verify", "failed", [("check", "failed"), ("check2", "success")]),
         ("teardown", "success", [("clean", "success")]),
     ])
+
+
+def test_failed_check_skips_only_the_checks_that_need_its_output():
+    result = run(Sequence("deploy", (Step("body"),),
+                          on_verify=(fail("build", Build), UseImage("push"), Step("lint"))))
+
+    assert tree(result.step("verify")) == ("verify", "failed", [
+        ("build", "failed"), ("lint", "success"), ("push", "skipped"),
+    ])
+
+
+def test_checks_that_provide_the_same_output_are_rejected_when_planning():
+    with pytest.raises(ValueError, match="both provide 'image'"):
+        Sequence("deploy", (Step("body"),), on_verify=(Build("a"), Build("b")))
 
 
 def test_failed_teardown_step_fails_the_flow_but_not_the_other_teardown_steps():

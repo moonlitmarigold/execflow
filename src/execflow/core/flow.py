@@ -45,7 +45,8 @@ class Flow(Exec):
     Attributes:
         name: The name it is shown and reported under. None uses the class name.
         body: The steps.
-        on_verify: The checks that run in order after the steps, only if the steps were ok.
+        on_verify: The checks that run after the steps, only if the steps were ok. They run as a `Group`, so a failed
+            one doesn't stop the others; nest a `Sequence` where it should.
         on_teardown: The steps that run last, also after a failure.
 
     Raises:
@@ -65,6 +66,9 @@ class Flow(Exec):
             for step in steps:
                 if not isinstance(step, Exec):
                     raise TypeError(f"{attr} of {self.exec_name} must hold execs from execflow.core, got {step!r}")
+        if self.on_verify:
+            # raises now for checks that can't form a group, not only after the body ran
+            self.verify_group()
 
     @property
     def exec_name(self) -> str:
@@ -87,6 +91,14 @@ class Flow(Exec):
         """
         raise NotImplementedError(f"{type(self).__qualname__} doesn't define flow()")
 
+    def verify_group(self) -> "Group":
+        """Returns the checks in `on_verify` as the group that the engine runs.
+
+        Raises:
+            ValueError: If two checks provide the same output, or if checks wait for each other.
+        """
+        return Group("verify", self.on_verify)
+
     def ordered(self) -> tuple[Exec, ...]:
         """Returns the steps of the body in an order they could run in one by one."""
         return self.body
@@ -107,7 +119,7 @@ class Flow(Exec):
             optional: Also return the inputs that have a default.
         """
         provided, needed = set(), {}
-        for step in (*self.ordered(), *self.on_verify, *self.on_teardown):
+        for step in (*self.ordered(), *self.verify_group().ordered(), *self.on_teardown):
             needed.update(dict.fromkeys(name for name in step.inputs(optional) if name not in provided))
             provided.update(step.outputs())
         return tuple(needed)

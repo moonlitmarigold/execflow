@@ -78,8 +78,8 @@ class FlowHandler:
     def handle_flow(self, exec_info:ExecInfo) -> MultiResult:
         """Returns the result of the flow after its body, `on_verify` and `on_teardown`.
 
-        A failed check or teardown step fails the flow too. The teardown also runs when the body raises, e.g. on
-        Ctrl-C; the exception then goes on and there is no result.
+        A failed check or teardown step fails the flow too, but the other checks still run. The teardown also runs
+        when the body raises, e.g. on Ctrl-C; the exception then goes on and there is no result.
         """
         flow, engine = exec_info._exec, exec_info.engine
         _results:list[BaseResult] = []
@@ -87,7 +87,7 @@ class FlowHandler:
         try:
             ok = self.drive(flow, engine, exec_info, _results)
             if ok and flow.on_verify:
-                verify = engine.run(Sequence("verify", flow.on_verify), exec_info.depth+1)
+                verify = engine.run(flow.verify_group(), exec_info.depth+1)
                 _results.append(verify)
                 ok = verify.ok
         finally:
