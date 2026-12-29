@@ -308,4 +308,9 @@ class BaseEngine:
         except Exception as ex:
             return ExecResult.from_exception(name, ex)
 
+    @staticmethod
+    @log_event
+    def run_check():
+        pass
+
 
