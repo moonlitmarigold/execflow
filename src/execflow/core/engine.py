@@ -1,12 +1,12 @@
 """The engine that runs execs through a stack of layers and turns their errors into results."""
 
-from .dependency import DependencyScope, InjectionDependency
+from .dependency import Dependency, DependencyScope, InjectionDependency
 from .inject import InjectionSystem, inject_args
 from .exec import Exec
 from .function import FunctionExec
 from .flow import Flow, Group, Sequence
 from .error import UnknownExecType
-from typing import Callable
+from typing import Callable, ClassVar
 from dataclasses import dataclass
 from wide_events import log_event
 from wide_events.results import BaseResult, ExecResult, MultiResult, Status
@@ -36,9 +36,21 @@ class ExecInfo:
 class Layer:
     """One step around the run of an exec; subclasses override `run_exec()` or `run_flow()` and call `get_result` to go on.
 
+    A layer is built anew for every exec, so what it keeps between execs belongs in a dependency::
+
+        class ReportLayer(Layer):
+            NEEDS = (TerminalDependency,)
+
+            def run_exec(self, exec_info):
+                exec_info.scope.get(TerminalDependency).print(exec_info._exec.exec_name)
+                return super().run_exec(exec_info)
+
     Attributes:
+        NEEDS: The dependencies the layer reads through the scope; the engine loads them when it is created.
         get_result: The same method of the next layer, or the innermost function.
     """
+
+    NEEDS: ClassVar[tuple[type[Dependency], ...]] = ()
 
     def __init__(self, get_result):
         self.get_result = get_result
@@ -186,7 +198,7 @@ class ErrorHandler:
 class BaseEngine:
     """Runs execs with injected arguments and provides their outputs to its scope.
 
-    The scope is open from the start; close it with `with engine.scope:`.
+    The scope is open from the start, with the `NEEDS` of the layers loaded; close it with `with engine.scope:`.
 
     Attributes:
         LAYERS: The layer classes around every exec, outermost first.
@@ -208,6 +220,13 @@ class BaseEngine:
         # the scope owns the injection store: closing the scope closes it
         self.scope.load(InjectionDependency)
         self.scope.provide(scope=self.scope)
+        try:
+            # right after the injection, so they exit after everything the execs load
+            self.scope.load_all(need for layer in self.LAYERS for need in layer.NEEDS)
+        except BaseException:
+            # without an engine nobody could close the scope, and the injection store would stay open
+            self.scope.close()
+            raise
         self.logic_handler = self.LOGIC_HANDLER()
         self.flow_handler = self.FLOW_HANDLER()
         self.layer_handler = self.LAYER_HANDLER(self.LAYERS)
