@@ -19,17 +19,19 @@ class ReturnZero(Exec):
 def test_exec_run(settings):
     engine = BaseEngine()
     with engine.scope:
-        info = ExecInfo(engine, engine.scope, ReturnZero(), Exec, False)
+        info = ExecInfo(engine, engine.scope, ReturnZero(), Exec, False, 0)
 
         result = engine.run_exec(info)
         assert result.exception is None
         assert resolve_name("test") == 0
 
-        info2 = ExecInfo(engine, engine.scope, FunctionExec(lambda test:2, output="test2"), FunctionExec, False)
+        info2 = ExecInfo(engine, engine.scope, FunctionExec(lambda test:2, output="test2"), FunctionExec, False, 0)
 
         result = engine.run_exec(info2)
         assert result.exception is None
         assert resolve_name("test2") == 2
+
+
 
 class CustomLayer(Layer):
 
@@ -40,11 +42,18 @@ class CustomLayer(Layer):
 def test_layering(settings):
     engine = BaseEngine(LAYERS=(CustomLayer,))
     with engine.scope:
-        info = ExecInfo(engine, engine.scope, FunctionExec(lambda test: 2, output="test2"), FunctionExec, False)
+        info = ExecInfo(engine, engine.scope, FunctionExec(lambda test: 2, output="test2"), FunctionExec, False, 0)
 
-        top = engine.layer_handler.build_layers(lambda _:1)
+        top = engine.layer_handler.build_layers(lambda _:1, "run_exec")
 
         top.__call__(info)
         assert resolve_name("layer") == True
 
+def test_run(settings):
+    engine = BaseEngine(LAYERS=(CustomLayer,))
+    with engine.scope:
+
+        engine.run(FunctionExec(lambda layer: 2, output="test2"))
+
+        assert resolve_name("test2") == 2
 
