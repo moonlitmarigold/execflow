@@ -80,7 +80,7 @@ execflow.
 
 ### Engine and FlowHandler
 
-Suggested on 2026-12-27, decided on 2026-12-28. The `FlowHandler` in `core/engine.py` is built and
+Suggested on 2026-12-27, decided on 2026-12-28. The `FlowHandler` in `core/engine/` is built and
 runs one step at a time; the `ResourceHandler` is an empty class.
 
 - **[decided]** The flow decides what runs next, the `FlowHandler` drives it, and the engine runs each exec:
