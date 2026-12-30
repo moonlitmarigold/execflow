@@ -1175,7 +1175,7 @@ wheels = [
 [[package]]
 name = "wide-events"
 version = "0.1.0"
-source = { git = "https://github.com/moonlitmarigold/wide-events#1d07c3853aa3b2ccc07e91aa625a7d83b1efe202" }
+source = { git = "https://github.com/moonlitmarigold/wide-events#9b7310b987895451c3c8412ffbad125dc266b5a7" }
 
 [package.optional-dependencies]
 log = [
