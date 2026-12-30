@@ -36,6 +36,10 @@ class Layer:
         """Returns the result of the next layer, for a flow."""
         return self.get_result(exec_info)
 
+    def run_check(self, exec_info:ExecInfo):
+        """Returns the result of the next layer, for a check."""
+        return self.get_result(exec_info)
+
     def load_dependencies(self):
         return
 

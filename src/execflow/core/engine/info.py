@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from ..dependency import DependencyScope
 from ..exec import Exec
 from ..flow import Flow
+from ..check import Check
 
 if TYPE_CHECKING:
     from .base import BaseEngine
@@ -26,7 +27,7 @@ class ExecInfo:
 
     engine: "BaseEngine"
     scope: DependencyScope
-    _exec: Flow | Exec
+    _exec: Flow | Exec | Check
     exec_type: type
     is_flow: bool
     depth:int

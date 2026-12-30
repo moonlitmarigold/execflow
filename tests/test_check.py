@@ -2,11 +2,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from execflow.core import Check, Exec, FunctionCheck, FunctionExec, InjectionSystem, Sequence
+from execflow.core import Check, CheckFailed, Exec, FunctionCheck, FunctionExec, InjectionSystem, Sequence
 from execflow.core.engine import BaseEngine
-
-# strict: these fail as soon as the handler exists, so the mark can't be forgotten
-needs_check_handler = pytest.mark.xfail(reason="checks have no handler yet, so nothing calls succeeded()", strict=True)
 
 
 @dataclass(frozen=True)
@@ -30,7 +27,7 @@ def run(_exec, **values):
 
 @pytest.mark.parametrize("value, status", [
     (True, "success"), ("text", "success"),
-    *(pytest.param(value, "failed", marks=needs_check_handler) for value in (False, None, 0, [])),
+    (False, "failed"), (None, "failed"), (0, "failed"), ([], "failed"),
 ])
 def test_check_fails_on_a_falsy_return(value, status):
     result = run(FunctionCheck(lambda: value))
@@ -51,13 +48,11 @@ def test_check_that_raises_fails_with_the_exception():
     assert (str(result.status), result.exception) == ("failed", "RuntimeError")
 
 
-@needs_check_handler
 def test_check_gets_injected_arguments():
     assert run(HasTag(":1"), image="web:1").ok
     assert not run(HasTag(":2"), image="web:1").ok
 
 
-@needs_check_handler
 def test_function_check_keeps_the_planned_arguments():
     check = FunctionCheck(is_web, {"name": "api"})
 
@@ -66,7 +61,7 @@ def test_function_check_keeps_the_planned_arguments():
 
 
 @pytest.mark.parametrize("value, provided", [
-    ("web:1", True), pytest.param("", False, marks=needs_check_handler),
+    ("web:1", True), ("", False),
 ])
 def test_only_a_passed_check_provides_its_output(value, provided):
     engine = BaseEngine()
@@ -75,7 +70,6 @@ def test_only_a_passed_check_provides_its_output(value, provided):
         assert ("image" in InjectionSystem.get()) is provided
 
 
-@needs_check_handler
 def test_failed_check_in_the_body_stops_a_sequence():
     result = run(Sequence("deploy", (HasTag(":2"), FunctionExec(is_web))), image="web:1")
 
@@ -95,3 +89,24 @@ def test_warn_is_off_unless_the_class_or_the_function_check_sets_it():
     assert (HasTag(":1").warn, HasTagOrWarn(":1").warn) == (False, True)
     assert (FunctionCheck(is_web).warn, FunctionCheck(is_web, warn=True).warn) == (False, True)
     assert FunctionCheck(is_web, warn=True).dump()["warn"] is True
+
+
+@pytest.mark.parametrize("warn, status", [(False, "failed"), (True, "warning")])
+def test_warn_turns_a_falsy_return_and_check_failed_into_a_warning(warn, status):
+    def full():
+        raise CheckFailed("disk is 95% full")
+
+    falsy = run(FunctionCheck(lambda: False, warn=warn))
+    raised = run(FunctionCheck(full, warn=warn))
+
+    assert (str(falsy.status), falsy.message) == (status, None)
+    assert (str(raised.status), raised.message, raised.exception) == (status, "disk is 95% full", None)
+
+
+def test_warn_does_not_hide_an_unexpected_exception():
+    def broken():
+        raise RuntimeError("broken")
+
+    result = run(FunctionCheck(broken, warn=True))
+
+    assert (str(result.status), result.exception) == ("failed", "RuntimeError")

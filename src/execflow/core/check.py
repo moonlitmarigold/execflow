@@ -23,10 +23,8 @@ class Check(Exec):
         run() raises CheckFailed(...) -> failed, with the reason
         run() raises anything else    -> failed, with the exception
 
-    A `run()` without a return fails too, as None is falsy. A failed check provides no outputs.
-
-    TODO: no engine uses `succeeded()`, `CheckFailed` and `warn` yet, so a falsy return still counts as ok until checks
-    have their own method.
+    A `run()` without a return fails too, as None is falsy. Only a passed check provides its outputs, not one that
+    failed or warned.
 
     Attributes:
         warn: Whether a falsy return or a `CheckFailed` is only a warning, which is still ok. Any other exception

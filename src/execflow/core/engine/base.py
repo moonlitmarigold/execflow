@@ -6,10 +6,11 @@ from wide_events import log_event
 from wide_events.results import ExecResult, MultiResult
 
 from ..dependency import DependencyScope, InjectionDependency
-from ..error import UnknownExecType
+from ..error import UnknownExecType, CheckFailed
 from ..exec import Exec
 from ..flow import Flow
 from ..inject import inject_args
+from ..check import Check
 from .flow_handler import FlowHandler
 from .info import ExecInfo
 from .layer import LayerHandler
@@ -36,10 +37,10 @@ class BaseEngine:
     FLOW_HANDLER = FlowHandler
     LAYER_HANDLER = LayerHandler
 
-    # TODO: add `Check: "run_check"` once run_check() is built, here and on Layer; until then a check runs as an Exec
     EXEC_TYPES = {
         Flow: "run_flow",
         Exec: "run_exec",
+        Check: "run_check",
     }
 
     def __post_init__(self):
@@ -129,5 +130,28 @@ class BaseEngine:
 
     @staticmethod
     @log_event
-    def run_check():
-        pass
+    def run_check(exec_info:ExecInfo) -> ExecResult:
+        """Runs the check and returns its `ExecResult`; its outputs are provided only if it passed::
+
+            truthy return      -> success
+            falsy return       -> failed, or warning with `warn`
+            raises CheckFailed -> failed, or warning with `warn`, with the reason as `message`
+            raises another     -> failed, with the exception
+        """
+        _exec, engine = exec_info._exec, exec_info.engine
+        name: str = _exec.exec_name
+
+        try:
+            # Start with the injected args
+            result = inject_args(_exec.run)()
+            if not _exec.succeeded(result):
+                return ExecResult.warning(name) if _exec.warn else ExecResult.failed(name)
+
+            # save the new outputs
+            engine.scope.provide(**_exec.named_outputs(result))
+            return ExecResult.success(name)
+        except CheckFailed as check_failed:
+            reason = str(check_failed)
+            return ExecResult.warning(name, reason) if _exec.warn else ExecResult.failed(name, reason)
+        except Exception as ex:
+            return ExecResult.from_exception(name, ex)

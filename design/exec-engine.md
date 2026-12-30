@@ -39,8 +39,8 @@ class BuildImage(Exec):
 - **[decided]** An exec doesn't catch errors, measure time, log or show progress (engine), doesn't know its order
   (group), and doesn't set up shared things (`Dependency`).
 - **[decided]** A check is an exec that counts as failed if it returns something falsy: `Check` and `FunctionCheck` in
-  `core/check.py`, built 2026-12-29. Checks get a handler of their own, for the most room to customize; until it is
-  built, they run like any exec and a falsy return isn't a failure yet.
+  `core/check.py`, built 2026-12-29. Checks have a method of their own, for the most room to customize:
+  `BaseEngine.run_check()`, built 2026-12-30. With `warn`, a falsy return or a `CheckFailed` is only a warning.
 - **[decided]** Timing the execs belongs to a layer, not to the engine. The results already have `started_at` and
   `duration_ms`; the layer isn't built.
 - **[proposed]** The needs of a plan are checked before it runs: every `run()` argument without a default must be
