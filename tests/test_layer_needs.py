@@ -72,8 +72,7 @@ def test_needs_of_the_layers_load_once_with_the_engine_and_exit_last():
     assert events == ["load LayerConsole", "load LayerReport"]
 
     with engine.scope:
-        engine.start(Pull())
-        assert engine.run(Pull()).ok
+        assert engine.start(Pull()).ok
 
     assert events[2:] == ["load StepRepo", "report LayerReport", "run",
                           "exit StepRepo", "exit LayerReport", "exit LayerConsole"]

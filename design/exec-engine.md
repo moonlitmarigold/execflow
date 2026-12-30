@@ -105,8 +105,16 @@ runs one step at a time; the `ResourceHandler` is an empty class.
   its own steps deadlocks; reproduced on 2026-12-27 with a pool of one worker.
 - **[decided]** So the limit can't be a layer that treats both alike, as the layers wrap flows too.
 - **[decided]** A layer declares the dependencies it reads through the scope in `NEEDS`, like an exec. The engine loads
-  them when it is created, right after the injection, so they exit last. The core stays free of the UI: a report layer
-  brings the `TerminalDependency` itself. Built on 2026-12-28.
+  them when it is created, before any exec, so they exit after everything the execs load. The core stays free of the
+  UI: a report layer brings the `TerminalDependency` itself. Built on 2026-12-28.
+- **[decided]** The engine also loads the `NEEDS` it is given itself, e.g. those of the app, before those of the layers.
+  So nearly the whole run has logging and the UI. They load in the given order, and `values` are provided first, as
+  `SettingsDependency` takes `core` and `app`. Built on 2026-12-30.
+- **[open]** A dependency that can't load raises out of `BaseEngine(...)`, so there is no failed result and no layer sees
+  the error. Two options from 2026-12-30, neither built:
+  1. Load them wrapped in the `ErrorHandler`, whose job these errors will be later.
+  2. Load them inside the layers that have no `NEEDS` themselves, e.g. the `ErrorLayer` and `TimingLayer`. The others
+     can't be used yet, as their own dependencies are only being loaded.
 - **[decided]** The built-in layers are declared around those of the user, built on 2026-12-30:
 
   ```text
@@ -120,14 +128,15 @@ runs one step at a time; the `ResourceHandler` is an empty class.
 
 ### Two-phase startup
 
-From 2026-12-27. Checked with stand-in dependencies and direct `run_exec()` calls, as `start()` isn't finished yet.
+From 2026-12-27. Since 2026-12-30 the engine loads the settings, logging and directory when it is created, so the
+startup flow only has to parse the args.
 
 - **[decided]** The app starts the engine twice on the same scope: first the startup, then the plan. The plan can't be
   built earlier, as the workflows depend on the loaded apps and the parsed args:
 
   ```python
   with engine.scope:
-      booted = engine.start(Sequence("startup", (LoadSettings(), LoadBase(), ParseArgs())))
+      booted = engine.start(Sequence("startup", (ParseArgs(),)))
       if not booted.ok:
           return booted
       return engine.start(self.build_plan())
@@ -136,7 +145,8 @@ From 2026-12-27. Checked with stand-in dependencies and direct `run_exec()` call
 - **[proposed]** `start()` runs once per phase, `run()` once per step. `start()` collects the `NEEDS` of all its steps,
   also those in nested flows and hooks, and loads them with `scope.load_all()` before the first exec. So a missing
   dependency stops the phase early, and parallel execs never load the same one twice. What the startup already loaded
-  is skipped. Loading is built (`Exec.needs()`, `Flow.needs()`, 2026-12-28); `start()` doesn't run the exec yet.
+  is skipped. Loading is built (`Exec.needs()`, `Flow.needs()`, 2026-12-28), and `start()` runs the exec since
+  2026-12-30.
 - **[proposed]** The app closes the scope, not `start()`: otherwise the first phase would close what the second needs.
 - **[proposed]** How something gets into the run:
 

@@ -1,12 +1,12 @@
 """The engine that runs execs through a stack of layers and turns their errors into results."""
 
-from dataclasses import dataclass
-from typing import ClassVar
+from dataclasses import dataclass, field
+from typing import Any, ClassVar
 
 from wide_events import log_event
 from wide_events.results import ExecResult, MultiResult
 
-from ..dependency import DependencyScope, InjectionDependency
+from ..dependency import Dependency, DependencyScope
 from ..error import UnknownExecType, CheckFailed
 from ..exec import Exec
 from ..flow import Flow
@@ -25,10 +25,21 @@ from .timing import TimingLayer
 class BaseEngine:
     """Runs execs with injected arguments and provides their outputs to its scope.
 
-    The scope is open from the start, with the `NEEDS` of the layers loaded; close it with `with engine.scope:`.
+    The scope is open from the start, with everything the whole run uses, so logging and the UI are there before the
+    first exec. Close it with `with engine.scope:`::
+
+        BaseEngine(LAYERS=(ReportLayer,), NEEDS=(LoggingDependency, Repo), values={"core": Core()})
+
+        provide: scope, core
+        load:    LoggingDependency -> Repo -> the NEEDS of ReportLayer
+        exit:    in reverse, after everything the execs load
+
+    A dependency that can't load raises out of `BaseEngine(...)`, after the scope was closed again.
 
     Attributes:
         LAYERS: The layer classes around every exec, outermost first. They run between the two built-in groups.
+        NEEDS: The dependencies for the whole run, loaded in this order, each after its own `DEPENDS_ON`.
+        values: The values to provide by name before anything loads, as the `NEEDS` may take them.
         OUTER_LAYERS: The built-in layers around `LAYERS`.
         INNER_LAYERS: The built-in layers inside `LAYERS`, closest to the run.
         LOGIC_HANDLER: The class that checks an exec before it runs.
@@ -41,6 +52,9 @@ class BaseEngine:
     """
 
     LAYERS:tuple[type[Layer], ...] = ()
+    NEEDS:tuple[type[Dependency], ...] = ()
+    # not in the repr: a value may be a secret
+    values:dict[str, Any] = field(default_factory=dict, repr=False)
     # ClassVar, so they are no fields: a subclass sets them
     OUTER_LAYERS: ClassVar[tuple[type[Layer], ...]] = (ErrorLayer,)
     INNER_LAYERS: ClassVar[tuple[type[Layer], ...]] = (TimingLayer,)
@@ -57,12 +71,13 @@ class BaseEngine:
 
     def __post_init__(self) -> None:
         self.scope = DependencyScope()
-        # the scope owns the injection store: closing the scope closes it
-        self.scope.load(InjectionDependency)
-        self.scope.provide(scope=self.scope)
         try:
-            # right after the injection, so they exit after everything the execs load
-            self.scope.load_all(need for layer in self.layers for need in layer.NEEDS)
+            # opens the injection store too; the scope owns it, so closing the scope closes it
+            self.scope.provide(scope=self.scope, **self.values)
+            layer_needs = (need for layer in self.layers for need in layer.NEEDS)
+            for need in (*self.NEEDS, *layer_needs):
+                # one by one: a single load_all() would only keep the order of DEPENDS_ON, not the one given here
+                self.scope.load_all((need,))
         except BaseException:
             # without an engine nobody could close the scope, and the injection store would stay open
             self.scope.close()
@@ -91,10 +106,10 @@ class BaseEngine:
                 return _type
         raise UnknownExecType(unknown_exec, tuple(self.EXEC_TYPES))
 
-    def start(self, start_exec:Flow | Exec) -> None:
-        """Prepares the scope for `start_exec` without running it: checks it, then loads its `needs()`.
+    def start(self, start_exec:Flow | Exec) -> ExecResult | MultiResult:
+        """Returns the result of `start_exec`, run after it was checked and all its `needs()` were loaded.
 
-        TODO: start the result gathering, and check the groups for missing values before anything runs
+        For a whole phase of a run; `run()` is for each step inside it and loads nothing.
 
         Raises:
             UnknownExecType: If the exec matches no entry of `EXEC_TYPES`.
@@ -106,6 +121,8 @@ class BaseEngine:
 
         # the NEEDS of every nested step, then their DEPENDS_ON chains; what the scope already has is skipped
         self.scope.load_all(start_exec.needs())
+
+        return self.run(start_exec)
 
     def run(self, _exec:Exec, depth:int=0) -> ExecResult | MultiResult:
         """Returns the result of `_exec`, run through the layers by the method that `EXEC_TYPES` names for it.
