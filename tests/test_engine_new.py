@@ -97,3 +97,5 @@ def test_engine_and_layers_run_a_new_type_by_its_name():
         layer, result = engine.run(Retry())
 
     assert (layer, result.name) == ("layer", "Retry")
+    # the built-in layers have no run_retry(), so they use wrap_run()
+    assert result.duration_ms is not None

@@ -16,6 +16,7 @@ from .flow_handler import FlowHandler
 from .info import ExecInfo
 from .layer import Layer, LayerHandler
 from .logic_handler import LogicHandler
+from .timing import TimingLayer
 
 
 @dataclass
@@ -40,7 +41,7 @@ class BaseEngine:
     LAYERS:tuple[type[Layer], ...] = ()
     # without annotations, so they are no fields: a subclass sets them
     OUTER_LAYERS = (ErrorLayer,)
-    INNER_LAYERS = ()
+    INNER_LAYERS = (TimingLayer,)
     LOGIC_HANDLER = LogicHandler
     FLOW_HANDLER = FlowHandler
     LAYER_HANDLER = LayerHandler

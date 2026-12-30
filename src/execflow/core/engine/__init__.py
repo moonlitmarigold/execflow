@@ -7,3 +7,4 @@ from .info import ExecInfo
 from .layer import Layer, LayerHandler
 from .logic_handler import LogicHandler
 from .resource_handler import ResourceHandler
+from .timing import TimingLayer

@@ -41,8 +41,8 @@ class BuildImage(Exec):
 - **[decided]** A check is an exec that counts as failed if it returns something falsy: `Check` and `FunctionCheck` in
   `core/check.py`, built 2026-12-29. Checks have a method of their own, for the most room to customize:
   `BaseEngine.run_check()`, built 2026-12-30. With `warn`, a falsy return or a `CheckFailed` is only a warning.
-- **[decided]** Timing the execs belongs to a layer, not to the engine. The results already have `started_at` and
-  `duration_ms`; the layer isn't built.
+- **[decided]** Timing the execs belongs to a layer, not to the engine: the `TimingLayer` fills in `started_at` and
+  `duration_ms` of every result. Built on 2026-12-30.
 - **[proposed]** The needs of a plan are checked before it runs: every `run()` argument without a default must be
   provided or be the `output` of an earlier exec.
 - **[proposed]** Serializing is optional: an exec can be dumped if its fields can.
@@ -108,10 +108,11 @@ runs one step at a time; the `ResourceHandler` is an empty class.
 - **[decided]** The built-in layers are declared around those of the user, built on 2026-12-30:
 
   ```text
-  OUTER_LAYERS (ErrorLayer) -> LAYERS -> INNER_LAYERS -> run_exec / run_flow / run_check
+  OUTER_LAYERS (ErrorLayer) -> LAYERS -> INNER_LAYERS (TimingLayer) -> run_exec / run_flow / run_check
   ```
 
-  The `ErrorLayer` does nothing yet: it only sees what a layer or a flow raises, as errors of `run()` are results already.
+  The timing is innermost, so it measures only the work and the other layers can read the time. The `ErrorLayer` does
+  nothing yet: it only sees what a layer or a flow raises, as errors of `run()` are results already.
 - **[decided]** A layer that treats every kind alike overrides `wrap_run(get_result, exec_info)`. It is
   around `get_result`, so it also runs in a layer that overrides `run_exec()`.
 
