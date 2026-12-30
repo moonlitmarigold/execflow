@@ -86,3 +86,12 @@ def test_check_dumps_like_an_exec():
     assert issubclass(FunctionCheck, Exec)
     assert HasTag(":1").dump() == {"exec": f"{__name__}.HasTag", "exec_name": "HasTag", "tag": ":1"}
     assert FunctionCheck(is_web).dump()["func"] == f"{__name__}:is_web"
+
+
+def test_warn_is_off_unless_the_class_or_the_function_check_sets_it():
+    class HasTagOrWarn(HasTag):
+        warn = True
+
+    assert (HasTag(":1").warn, HasTagOrWarn(":1").warn) == (False, True)
+    assert (FunctionCheck(is_web).warn, FunctionCheck(is_web, warn=True).warn) == (False, True)
+    assert FunctionCheck(is_web, warn=True).dump()["warn"] is True
