@@ -1,6 +1,5 @@
 """The layer that measures how long execs and flows run."""
 
-from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from time import perf_counter
@@ -8,7 +7,7 @@ from time import perf_counter
 from wide_events.results import ExecResult, MultiResult
 
 from .info import ExecInfo
-from .layer import Layer
+from .layer import GetResult, Layer
 
 
 class TimingLayer(Layer):
@@ -21,7 +20,7 @@ class TimingLayer(Layer):
     result.
     """
 
-    def wrap_run(self, get_result:Callable, exec_info:ExecInfo) -> ExecResult | MultiResult:
+    def wrap_run(self, get_result:GetResult, exec_info:ExecInfo) -> ExecResult | MultiResult:
         """Returns the result of the next layer with its start, in UTC, and its duration."""
         # perf_counter for the duration, as the wall clock can jump
         started_at, start = datetime.now(UTC), perf_counter()

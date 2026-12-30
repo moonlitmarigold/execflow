@@ -2,5 +2,4 @@
 
 
 class ResourceHandler:
-
-    pass
+    """Limits how many execs run at once; an empty draft."""

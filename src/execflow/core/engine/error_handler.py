@@ -1,12 +1,11 @@
 """The layer that sees the errors no result was made of, and the handler for them; both do nothing yet."""
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from wide_events.results import ExecResult, MultiResult
 
 from .info import ExecInfo
-from .layer import Layer
+from .layer import GetResult, Layer
 
 if TYPE_CHECKING:
     from .base import BaseEngine
@@ -18,7 +17,7 @@ class ErrorLayer(Layer):
     Those of `run()` don't get here, as the engine already turned them into a failed result.
     """
 
-    def wrap_run(self, get_result:Callable, info:ExecInfo) -> ExecResult | MultiResult:
+    def wrap_run(self, get_result:GetResult, info:ExecInfo) -> ExecResult | MultiResult:
         """Returns the result of the next layer; passes an exception to `handle_exception_on_stacks()` first."""
         try:
             return get_result(info)
@@ -28,12 +27,16 @@ class ErrorLayer(Layer):
             raise
 
     @staticmethod
-    def handle_exception_on_stacks(info:ExecInfo, exception:Exception, stacks:list[Layer]):
-        pass
+    def handle_exception_on_stacks(info:ExecInfo, exception:Exception, stacks:list[Layer]) -> None:
+        """Does nothing yet; it gets the exception and the layers around the run, outermost first."""
 
 
 class ErrorHandler:
-    """Decides what happens after an error; not built yet."""
+    """Decides what happens after an error; not built yet.
 
-    def __init__(self, engine:"BaseEngine"):
+    Attributes:
+        engine: The engine whose errors it handles.
+    """
+
+    def __init__(self, engine:"BaseEngine") -> None:
         self.engine = engine

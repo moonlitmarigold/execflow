@@ -1,6 +1,7 @@
 """The engine that runs execs through a stack of layers and turns their errors into results."""
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from wide_events import log_event
 from wide_events.results import ExecResult, MultiResult
@@ -39,21 +40,21 @@ class BaseEngine:
     """
 
     LAYERS:tuple[type[Layer], ...] = ()
-    # without annotations, so they are no fields: a subclass sets them
-    OUTER_LAYERS = (ErrorLayer,)
-    INNER_LAYERS = (TimingLayer,)
-    LOGIC_HANDLER = LogicHandler
-    FLOW_HANDLER = FlowHandler
-    LAYER_HANDLER = LayerHandler
-    ERROR_HANDLER = ErrorHandler
+    # ClassVar, so they are no fields: a subclass sets them
+    OUTER_LAYERS: ClassVar[tuple[type[Layer], ...]] = (ErrorLayer,)
+    INNER_LAYERS: ClassVar[tuple[type[Layer], ...]] = (TimingLayer,)
+    LOGIC_HANDLER: ClassVar[type[LogicHandler]] = LogicHandler
+    FLOW_HANDLER: ClassVar[type[FlowHandler]] = FlowHandler
+    LAYER_HANDLER: ClassVar[type[LayerHandler]] = LayerHandler
+    ERROR_HANDLER: ClassVar[type[ErrorHandler]] = ErrorHandler
 
-    EXEC_TYPES = {
+    EXEC_TYPES: ClassVar[dict[type[Exec], str]] = {
         Flow: "run_flow",
         Exec: "run_exec",
         Check: "run_check",
     }
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.scope = DependencyScope()
         # the scope owns the injection store: closing the scope closes it
         self.scope.load(InjectionDependency)
@@ -75,7 +76,7 @@ class BaseEngine:
         """All layer classes, the built-in ones included, outermost first."""
         return *self.OUTER_LAYERS, *self.LAYERS, *self.INNER_LAYERS
 
-    def return_exec_type(self, unknown_exec:Flow | Exec) -> type:
+    def return_exec_type(self, unknown_exec:Flow | Exec) -> type[Exec]:
         """Returns the class in `EXEC_TYPES` that is closest to the class of `unknown_exec`::
 
             Group("ship", ...)  -> Group, Flow, Exec    -> Flow
@@ -89,15 +90,14 @@ class BaseEngine:
                 return _type
         raise UnknownExecType(unknown_exec, tuple(self.EXEC_TYPES))
 
-    def start(self, start_exec:Flow | Exec):
-        """
-        1. Start the result gathering system
-        2. Check the groups for missing values before anything gets executed.
-        3. Load all the dependencies needed.
-        :param start_exec:
-        :return:
-        """
+    def start(self, start_exec:Flow | Exec) -> None:
+        """Prepares the scope for `start_exec` without running it: checks it, then loads its `needs()`.
 
+        TODO: start the result gathering, and check the groups for missing values before anything runs
+
+        Raises:
+            UnknownExecType: If the exec matches no entry of `EXEC_TYPES`.
+        """
         exec_type = self.return_exec_type(start_exec)
 
         # Raises if logic does not match

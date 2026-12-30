@@ -1,6 +1,7 @@
 """The layers around every exec, and the handler that stacks them."""
 
-from typing import Callable, ClassVar, TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, ClassVar
 
 from wide_events.results import ExecResult, MultiResult
 
@@ -9,6 +10,9 @@ from .info import ExecInfo
 
 if TYPE_CHECKING:
     from .base import BaseEngine
+
+# what a layer calls to go on: the next layer, or the innermost function
+type GetResult = Callable[[ExecInfo], ExecResult | MultiResult]
 
 
 class Layer:
@@ -36,10 +40,10 @@ class Layer:
 
     NEEDS: ClassVar[tuple[type[Dependency], ...]] = ()
 
-    def __init__(self, get_result):
+    def __init__(self, get_result:GetResult) -> None:
         self.get_result = lambda info: self.wrap_run(get_result, info)
 
-    def wrap_run(self, get_result:Callable, exec_info:ExecInfo) -> ExecResult | MultiResult:
+    def wrap_run(self, get_result:GetResult, exec_info:ExecInfo) -> ExecResult | MultiResult:
         """Returns the result of `get_result`, the next layer. Not `self.get_result`, which would call this again."""
         return get_result(exec_info)
 
@@ -55,7 +59,8 @@ class Layer:
         """Returns the result of the next layer, for a check."""
         return self.get_result(exec_info)
 
-    def load_dependencies(self):
+    def load_dependencies(self) -> None:
+        """Does nothing; the engine doesn't call it yet and loads `NEEDS` itself."""
         return
 
 
@@ -64,13 +69,14 @@ class LayerHandler:
 
     Attributes:
         stacks: The layer classes, outermost first.
+        engine: The engine that the layers belong to.
     """
 
-    def __init__(self, stacks:tuple[type[Layer], ...], engine:"BaseEngine"):
+    def __init__(self, stacks:tuple[type[Layer], ...], engine:"BaseEngine") -> None:
         self.stacks = stacks
         self.engine = engine
 
-    def build_layers(self, func:Callable, layer_function:str) -> tuple[Callable, list[Layer]]:
+    def build_layers(self, func:GetResult, layer_function:str) -> tuple[GetResult, list[Layer]]:
         """Returns `func` wrapped in the layers, and the new layers, outermost first.
 
         A layer without a method called `layer_function` only wraps with `wrap_run()`, so a new entry in

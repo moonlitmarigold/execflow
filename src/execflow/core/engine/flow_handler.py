@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from wide_events.results import BaseResult, ExecResult, MultiResult, Status
+from wide_events.results import ExecResult, MultiResult, SingleStatus, Status, StatusCount
 
 from ..exec import Exec
 from ..flow import Flow
@@ -29,7 +29,7 @@ class FlowHandler:
         when the body raises, e.g. on Ctrl-C; the exception then goes on and there is no result.
         """
         flow, engine = exec_info._exec, exec_info.engine
-        _results:list[BaseResult] = []
+        _results:list[SingleStatus | StatusCount] = []
         ok = False
         try:
             ok = self.drive(flow, engine, exec_info, _results)
@@ -44,7 +44,7 @@ class FlowHandler:
                 ok = ok and teardown.ok
         return self.build_result(flow.exec_name, _results, ok)
 
-    def drive(self, flow:Flow, engine:"BaseEngine", info:ExecInfo, _results:list[BaseResult]) -> bool:
+    def drive(self, flow:Flow, engine:"BaseEngine", info:ExecInfo, _results:list[SingleStatus | StatusCount]) -> bool:
         """Runs the steps that `flow()` yields one by one and returns whether the flow says it is ok.
 
         Appends the result of each step to `_results`, then a skipped one for each step of the body that never ran.
@@ -73,7 +73,7 @@ class FlowHandler:
 
         A step is skipped if one of its inputs was never provided, which doesn't fail the teardown.
         """
-        _results = []
+        _results:list[SingleStatus | StatusCount] = []
         for step in flow.on_teardown:
             if all(name in InjectionSystem.get() for name in step.inputs()):
                 _results.append(engine.run(step, info.depth+1))
@@ -82,7 +82,7 @@ class FlowHandler:
         return self.build_result("teardown", _results, all(res.outcome != Status.failed for res in _results))
 
     @staticmethod
-    def build_result(name:str, _results:list[BaseResult], ok:bool) -> MultiResult:
+    def build_result(name:str, _results:list[SingleStatus | StatusCount], ok:bool) -> MultiResult:
         """Returns the result `name` with `_results` as its steps; its status comes from `ok`, not from the counts."""
         result = MultiResult.count(_results, name=name)
         result.set_status(Status.success if ok else Status.failed)

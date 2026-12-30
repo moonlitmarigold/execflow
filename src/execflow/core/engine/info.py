@@ -30,7 +30,7 @@ class ExecInfo:
     engine: "BaseEngine"
     scope: DependencyScope
     _exec: Flow | Exec | Check
-    exec_type: type
+    exec_type: type[Exec]
     is_flow: bool
     depth:int
     stacks:"list[Layer]" = field(default_factory=list)
