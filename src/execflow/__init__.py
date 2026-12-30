@@ -2,7 +2,7 @@
 
 from .core import (
     Check, CheckFailed, ContextVarDependency, Dependency, DependencyScope, Exec, Flow, FunctionCheck, FunctionExec,
-    Group, InjectionDependency, Sequence,
+    Group, InjectionDependency, LoadArgs, Sequence,
 )
 from .dependency import DirectoryDependency, LoggingDependency, SettingsDependency
 from .terminal import TerminalDependency
