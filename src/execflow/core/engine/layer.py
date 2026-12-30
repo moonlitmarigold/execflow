@@ -1,13 +1,23 @@
 """The layers around every exec, and the handler that stacks them."""
 
-from typing import Callable, ClassVar
+from typing import Callable, ClassVar, TYPE_CHECKING
+
+from wide_events.results import ExecResult, MultiResult
 
 from ..dependency import Dependency
 from .info import ExecInfo
 
+if TYPE_CHECKING:
+    from .base import BaseEngine
+
 
 class Layer:
-    """One step around the run of an exec; subclasses override `run_exec()` or `run_flow()` and call `get_result` to go on.
+    """One step around the run of an exec; subclasses override one of its methods and call `get_result` to go on::
+
+        wrap_run()                           every exec, flow and check
+        run_exec(), run_flow(), run_check()  only that kind
+
+    `wrap_run()` is around `get_result`, so it also runs in a layer that overrides `run_exec()`.
 
     A layer is built anew for every exec, so what it keeps between execs belongs in a dependency::
 
@@ -20,23 +30,28 @@ class Layer:
 
     Attributes:
         NEEDS: The dependencies the layer reads through the scope; the engine loads them when it is created.
-        get_result: The same method of the next layer, or the innermost function.
+        get_result: The same method of the next layer, or the innermost function, called through
+            `wrap_run()`.
     """
 
     NEEDS: ClassVar[tuple[type[Dependency], ...]] = ()
 
     def __init__(self, get_result):
-        self.get_result = get_result
+        self.get_result = lambda info: self.wrap_run(get_result, info)
 
-    def run_exec(self, exec_info:ExecInfo):
-        """Returns the result of the next layer."""
+    def wrap_run(self, get_result:Callable, exec_info:ExecInfo) -> ExecResult | MultiResult:
+        """Returns the result of `get_result`, the next layer. Not `self.get_result`, which would call this again."""
+        return get_result(exec_info)
+
+    def run_exec(self, exec_info:ExecInfo) -> ExecResult:
+        """Returns the result of the next layer, for a plain exec."""
         return self.get_result(exec_info)
 
-    def run_flow(self, exec_info:ExecInfo):
+    def run_flow(self, exec_info:ExecInfo) -> MultiResult:
         """Returns the result of the next layer, for a flow."""
         return self.get_result(exec_info)
 
-    def run_check(self, exec_info:ExecInfo):
+    def run_check(self, exec_info:ExecInfo) -> ExecResult:
         """Returns the result of the next layer, for a check."""
         return self.get_result(exec_info)
 
@@ -51,13 +66,19 @@ class LayerHandler:
         stacks: The layer classes, outermost first.
     """
 
-    def __init__(self, stacks:tuple[type[Layer],]):
+    def __init__(self, stacks:tuple[type[Layer], ...], engine:"BaseEngine"):
         self.stacks = stacks
+        self.engine = engine
 
-    def build_layers(self, func:Callable, layer_function:str):
-        """Returns `func` wrapped in the layers, or `func` itself without any."""
-        if not self.stacks:
-            return func
+    def build_layers(self, func:Callable, layer_function:str) -> tuple[Callable, list[Layer]]:
+        """Returns `func` wrapped in the layers, and the new layers, outermost first.
+
+        A layer without a method called `layer_function` only wraps with `wrap_run()`, so a new entry in
+        `BaseEngine.EXEC_TYPES` needs no change to the layers.
+        """
+        layers = []
         for stack in reversed(self.stacks):
-            func = getattr(stack(func), layer_function)
-        return func
+            layer = stack(func)
+            layers.insert(0, layer)
+            func = getattr(layer, layer_function, layer.get_result)
+        return func, layers

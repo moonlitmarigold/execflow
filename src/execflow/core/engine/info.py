@@ -1,6 +1,6 @@
 """What the engine passes through its layers and handlers for each exec."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ..dependency import DependencyScope
@@ -10,6 +10,7 @@ from ..check import Check
 
 if TYPE_CHECKING:
     from .base import BaseEngine
+    from .layer import Layer
 
 
 @dataclass
@@ -23,6 +24,7 @@ class ExecInfo:
         exec_type: The entry of `BaseEngine.EXEC_TYPES` the exec matched.
         is_flow: Whether the exec is a `Flow`.
         depth: How many flows the exec is nested in.
+        stacks: The layers around this run, outermost first.
     """
 
     engine: "BaseEngine"
@@ -31,3 +33,4 @@ class ExecInfo:
     exec_type: type
     is_flow: bool
     depth:int
+    stacks:"list[Layer]" = field(default_factory=list)

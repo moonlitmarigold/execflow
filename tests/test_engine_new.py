@@ -6,6 +6,7 @@ from execflow.core.exec import Exec
 from execflow.core.flow import Flow, Group, Sequence
 from execflow.core.function import FunctionExec
 from pytest import fixture
+from wide_events.results import ExecResult
 from wide_events.settings import Settings
 from execflow.core.inject import resolve_name
 
@@ -48,7 +49,7 @@ def test_layering(settings):
     with engine.scope:
         info = ExecInfo(engine, engine.scope, FunctionExec(lambda test: 2, output="test2"), FunctionExec, False, 0)
 
-        top = engine.layer_handler.build_layers(lambda _:1, "run_exec")
+        top, _ = engine.layer_handler.build_layers(lambda _:ExecResult.success("test"), "run_exec")
 
         top.__call__(info)
         assert resolve_name("layer") == True
@@ -89,8 +90,10 @@ def test_engine_and_layers_run_a_new_type_by_its_name():
         EXEC_TYPES = {Exec: "run_exec", Retry: "run_retry"}
 
         def run_retry(self, exec_info):
-            return exec_info.exec_type
+            return ExecResult.success(exec_info.exec_type.__name__)
 
     engine = RetryEngine(LAYERS=(RetryLayer,))
     with engine.scope:
-        assert engine.run(Retry()) == ("layer", Retry)
+        layer, result = engine.run(Retry())
+
+    assert (layer, result.name) == ("layer", "Retry")

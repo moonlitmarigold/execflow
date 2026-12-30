@@ -11,9 +11,10 @@ from ..exec import Exec
 from ..flow import Flow
 from ..inject import inject_args
 from ..check import Check
+from .error_handler import ErrorHandler, ErrorLayer
 from .flow_handler import FlowHandler
 from .info import ExecInfo
-from .layer import LayerHandler
+from .layer import Layer, LayerHandler
 from .logic_handler import LogicHandler
 
 
@@ -24,18 +25,26 @@ class BaseEngine:
     The scope is open from the start, with the `NEEDS` of the layers loaded; close it with `with engine.scope:`.
 
     Attributes:
-        LAYERS: The layer classes around every exec, outermost first.
+        LAYERS: The layer classes around every exec, outermost first. They run between the two built-in groups.
+        OUTER_LAYERS: The built-in layers around `LAYERS`.
+        INNER_LAYERS: The built-in layers inside `LAYERS`, closest to the run.
         LOGIC_HANDLER: The class that checks an exec before it runs.
         FLOW_HANDLER: The class that runs flows.
         LAYER_HANDLER: The class that builds the layers.
-        EXEC_TYPES: The method that runs each kind of exec, by its class. The engine and the layers both have a method
-            of that name. The closest class of an exec wins, so the order doesn't matter.
+        ERROR_HANDLER: The class that decides what happens after an error.
+        EXEC_TYPES: The method that runs each kind of exec, by its class. The engine has a method of that name; a
+            layer without one only uses its `wrap_run()`. The closest class of an exec wins, so the order doesn't
+            matter.
     """
 
-    LAYERS:tuple = tuple()
+    LAYERS:tuple[type[Layer], ...] = ()
+    # without annotations, so they are no fields: a subclass sets them
+    OUTER_LAYERS = (ErrorLayer,)
+    INNER_LAYERS = ()
     LOGIC_HANDLER = LogicHandler
     FLOW_HANDLER = FlowHandler
     LAYER_HANDLER = LayerHandler
+    ERROR_HANDLER = ErrorHandler
 
     EXEC_TYPES = {
         Flow: "run_flow",
@@ -50,14 +59,20 @@ class BaseEngine:
         self.scope.provide(scope=self.scope)
         try:
             # right after the injection, so they exit after everything the execs load
-            self.scope.load_all(need for layer in self.LAYERS for need in layer.NEEDS)
+            self.scope.load_all(need for layer in self.layers for need in layer.NEEDS)
         except BaseException:
             # without an engine nobody could close the scope, and the injection store would stay open
             self.scope.close()
             raise
         self.logic_handler = self.LOGIC_HANDLER()
         self.flow_handler = self.FLOW_HANDLER()
-        self.layer_handler = self.LAYER_HANDLER(self.LAYERS)
+        self.layer_handler = self.LAYER_HANDLER(self.layers, self)
+        self.error_handler = self.ERROR_HANDLER(self)
+
+    @property
+    def layers(self) -> tuple[type[Layer], ...]:
+        """All layer classes, the built-in ones included, outermost first."""
+        return *self.OUTER_LAYERS, *self.LAYERS, *self.INNER_LAYERS
 
     def return_exec_type(self, unknown_exec:Flow | Exec) -> type:
         """Returns the class in `EXEC_TYPES` that is closest to the class of `unknown_exec`::
@@ -98,10 +113,11 @@ class BaseEngine:
         """
         exec_type = self.return_exec_type(_exec)
         name = self.EXEC_TYPES[exec_type]
-        exec_info = ExecInfo(self, self.scope, _exec, exec_type, isinstance(_exec, Flow), depth)
 
-        # the layers have a method of the same name
-        return self.layer_handler.build_layers(getattr(self, name), name)(exec_info)
+        func, stacks = self.layer_handler.build_layers(getattr(self, name), name)
+        exec_info = ExecInfo(self, self.scope, _exec, exec_type, isinstance(_exec, Flow), depth, stacks)
+
+        return func(exec_info)
 
     def run_flow(self, exec_info:ExecInfo) -> MultiResult:
         """Returns the result of the flow, which the `FLOW_HANDLER` drives."""

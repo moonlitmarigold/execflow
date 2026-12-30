@@ -1,7 +1,7 @@
 """The engine that runs execs and flows, with one module for each part it is made of."""
 
 from .base import BaseEngine
-from .error_handler import ErrorHandler
+from .error_handler import ErrorHandler, ErrorLayer
 from .flow_handler import FlowHandler
 from .info import ExecInfo
 from .layer import Layer, LayerHandler

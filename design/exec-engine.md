@@ -105,6 +105,15 @@ runs one step at a time; the `ResourceHandler` is an empty class.
 - **[decided]** A layer declares the dependencies it reads through the scope in `NEEDS`, like an exec. The engine loads
   them when it is created, right after the injection, so they exit last. The core stays free of the UI: a report layer
   brings the `TerminalDependency` itself. Built on 2026-12-28.
+- **[decided]** The built-in layers are declared around those of the user, built on 2026-12-30:
+
+  ```text
+  OUTER_LAYERS (ErrorLayer) -> LAYERS -> INNER_LAYERS -> run_exec / run_flow / run_check
+  ```
+
+  The `ErrorLayer` does nothing yet: it only sees what a layer or a flow raises, as errors of `run()` are results already.
+- **[decided]** A layer that treats every kind alike overrides `wrap_run(get_result, exec_info)`. It is
+  around `get_result`, so it also runs in a layer that overrides `run_exec()`.
 
 ### Two-phase startup
 
