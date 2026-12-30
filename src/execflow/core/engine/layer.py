@@ -1,15 +1,12 @@
 """The layers around every exec, and the handler that stacks them."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from wide_events.results import ExecResult, MultiResult
 
 from ..dependency import Dependency
 from .info import ExecInfo
-
-if TYPE_CHECKING:
-    from .base import BaseEngine
 
 # what a layer calls to go on: the next layer, or the innermost function
 type GetResult = Callable[[ExecInfo], ExecResult | MultiResult]
@@ -69,12 +66,10 @@ class LayerHandler:
 
     Attributes:
         stacks: The layer classes, outermost first.
-        engine: The engine that the layers belong to.
     """
 
-    def __init__(self, stacks:tuple[type[Layer], ...], engine:"BaseEngine") -> None:
+    def __init__(self, stacks:tuple[type[Layer], ...]) -> None:
         self.stacks = stacks
-        self.engine = engine
 
     def build_layers(self, func:GetResult, layer_function:str) -> tuple[GetResult, list[Layer]]:
         """Returns `func` wrapped in the layers, and the new layers, outermost first.

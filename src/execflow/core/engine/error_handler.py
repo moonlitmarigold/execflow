@@ -1,14 +1,9 @@
 """The layer that sees the errors no result was made of, and the handler for them; both do nothing yet."""
 
-from typing import TYPE_CHECKING
-
 from wide_events.results import ExecResult, MultiResult
 
 from .info import ExecInfo
 from .layer import GetResult, Layer
-
-if TYPE_CHECKING:
-    from .base import BaseEngine
 
 
 class ErrorLayer(Layer):
@@ -32,11 +27,4 @@ class ErrorLayer(Layer):
 
 
 class ErrorHandler:
-    """Decides what happens after an error; not built yet.
-
-    Attributes:
-        engine: The engine whose errors it handles.
-    """
-
-    def __init__(self, engine:"BaseEngine") -> None:
-        self.engine = engine
+    """Decides what happens after an error; not built yet."""

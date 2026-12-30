@@ -68,8 +68,8 @@ class BaseEngine:
             raise
         self.logic_handler = self.LOGIC_HANDLER()
         self.flow_handler = self.FLOW_HANDLER()
-        self.layer_handler = self.LAYER_HANDLER(self.layers, self)
-        self.error_handler = self.ERROR_HANDLER(self)
+        self.layer_handler = self.LAYER_HANDLER(self.layers)
+        self.error_handler = self.ERROR_HANDLER()
 
     @property
     def layers(self) -> tuple[type[Layer], ...]:
