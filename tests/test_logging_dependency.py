@@ -140,7 +140,7 @@ def test_needs_the_settings_first():
         scope.load(LoggingDependency)
 
 
-def test_the_app_logs_while_parsing_and_applies_the_parsed_args(root):
+def test_the_app_logs_while_parsing_and_applies_the_parsed_args(root, parse_args):
     class LoggedCore(CoreSettings):
         root_path: Path = root
 
@@ -149,9 +149,16 @@ def test_the_app_logs_while_parsing_and_applies_the_parsed_args(root):
         core_settings = LoggedCore
 
     app = LoggedApp()
-    assert not debug_is_on()
+    with app.scope:
+        assert not debug_is_on()
 
-    app.parse_arguments(app.scope, ["--debug"])
-    assert debug_is_on()
-    assert "parse_from_command" in messages(root / "recent_log.jsonl")
-    app.scope.close()
+        parse_args(app, "--debug")
+        assert debug_is_on()
+
+    # the engine logs the flow, with the parsing nested in the event of its step
+    events = [json.loads(line)["event"] for line in (root / "recent_log.jsonl").read_text().splitlines()
+              if "event" in json.loads(line)]
+    [flow] = [event for event in events if event.get("exec", {}).get("name") == "parse"]
+    step = flow["nested_events"][-1]
+    assert step["exec"]["name"] == "App.parse_arguments"
+    assert "parse_from_command" in str(step["nested_events"])

@@ -6,12 +6,15 @@ from .settings import CoreSettings, AppSettings
 from .args import ExecflowParseModel
 from dataclasses import dataclass
 import sys
-import structlog
 from wide_events import Settings
 from .settings import FALLBACK_LOGGING
 from .dependency.directory import DirectoryDependency
 from .dependency.logging import LoggingDependency
 from .dependency.settings import SettingsDependency
+from .core.engine import BaseEngine
+from .core.exec import Exec
+from .core import Group, Sequence, FunctionExec
+from .core.load import LoadArgs
 
 
 class App:
@@ -44,32 +47,33 @@ class App:
     )
 
     def __init__(self):
+        self.engine = BaseEngine(
+            LAYERS=(
 
-        # the core logs through structlog, which prints to stdout until it is told to use the stdlib loggers
-        structlog.configure(
-            processors=[structlog.stdlib.render_to_log_kwargs],
-            wrapper_class=structlog.stdlib.BoundLogger,
-            logger_factory=structlog.stdlib.LoggerFactory(),
+            ),
+            # in this order, so the app's dependencies can count on the base ones
+            NEEDS=(*self.BASE_DEPENDENCIES, *self.APP_DEPENDENCIES),
+            values={"core": self.core_settings(), "app": self.app_settings()},
+        )
+        self.scope = self.engine.scope
+
+        main_exec = Sequence(
+            "main",
+            (
+                FunctionExec(lambda:sys.argv[1:], output=("ARGV",)), # Load the arguments
+                FunctionExec(self.parse_arguments, output=("parsed_model", "core", "app")),
+            )
         )
 
-        # Add a log_event
-        scope = DependencyScope()
-        scope.provide(core=self.core_settings(), app=self.app_settings())
-        scope.load(InjectionDependency)
-        scope.load_all(self.BASE_DEPENDENCIES)
-        scope.load_all(self.APP_DEPENDENCIES)
-
-        self.scope = scope
 
 
-    def parse_arguments(self, scope:DependencyScope, argv: list[str]):
+    def parse_arguments(self, ARGV):
         # TODO: Use the dep version of the app and core on the settings
-        args = sys.argv[1:] if argv is None else argv
         # the loaded ones, not new ones: the hooks' changes have to reach everything that uses the settings
         settings = self.scope.get(SettingsDependency)
         core, app = settings.core, settings.app
-        parsed_model, _ = self.base_parser_model.parse_from_command(args)
-        parsed_model.set_settings(core, app, scope)
+        parsed_model, _ = self.base_parser_model.parse_from_command(ARGV)
+        parsed_model.set_settings(core, app, self.scope)
         # again: the hooks may have changed the settings; an app can leave the dependency out
         if LoggingDependency in self.scope:
             self.scope.get(LoggingDependency).apply()

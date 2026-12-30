@@ -3,6 +3,7 @@ import tempfile
 
 import pytest
 import structlog
+from execflow import FunctionExec, LoadArgs, Sequence
 from wide_events import LoggerNames, Settings
 
 
@@ -37,3 +38,12 @@ def reset_wide_events():
         logger.setLevel(logging.NOTSET)
         logger.propagate = True
     Settings(logging=None).apply()
+
+
+@pytest.fixture
+def parse_args():
+    """Returns a function that parses `argv` in the engine of an app, with everything else injected."""
+    def parse(app, *argv):
+        result = app.engine.start(Sequence("parse", (LoadArgs(ARGV=list(argv)), FunctionExec(app.parse_arguments))))
+        assert result.ok, result
+    return parse

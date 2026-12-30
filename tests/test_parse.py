@@ -5,13 +5,15 @@ from cli_parser import Flag
 from dataclasses import dataclass
 from typing import Annotated, Self
 from wide_events import Settings
-from execflow import Dependency
+from execflow import Dependency, SettingsDependency
 
 class TestDep(Dependency):
 
     @classmethod
     def load(cls, scope: "DependencyScope") -> Self:
-        pass
+        return cls()
+
+    def exit(self): ...
 
 class Core(CoreSettings):
 
@@ -52,14 +54,19 @@ def test_debug_parsing():
     assert d.debug is False
 
     app = TestAppSettings()
-    d.set_settings(Core(), app, DependencyScope())
+    with DependencyScope() as scope:
+        d.set_settings(Core(), app, scope)
 
     assert app.debug is True
 
-def test_app_parsing():
-    _, core, app = TestApp().parse_arguments(DependencyScope(), ["--debug"])
-    assert app.debug is True
+def test_app_parsing(parse_args):
+    app = TestApp()
+    with app.scope:
+        parse_args(app, "--debug")
 
-    assert Settings.active().debug is True
+        assert app.scope.get(SettingsDependency).app.debug is True
+        assert Settings.active().debug is True
+        # the hook got the scope of the engine
+        assert TestDep in app.scope
 
 

@@ -84,11 +84,11 @@ def test_the_app_loads_its_own_settings_classes(app):
     assert settings.app.region == "eu"
 
 
-def test_parsed_args_reach_what_already_holds_the_settings(app):
+def test_parsed_args_reach_what_already_holds_the_settings(app, parse_args):
     held = app.scope.get(NeedsSettings).settings
     assert held.app.debug is False
 
-    app.parse_arguments(app.scope, ["--debug"])
+    parse_args(app, "--debug")
     assert held.app.debug is True
 
 
