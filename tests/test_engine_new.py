@@ -1,5 +1,9 @@
+import pytest
+
 from execflow.core.engine import BaseEngine, ExecInfo, Layer
+from execflow.core.error import UnknownExecType
 from execflow.core.exec import Exec
+from execflow.core.flow import Flow, Group, Sequence
 from execflow.core.function import FunctionExec
 from pytest import fixture
 from wide_events.settings import Settings
@@ -57,3 +61,36 @@ def test_run(settings):
 
         assert resolve_name("test2") == 2
 
+
+@pytest.mark.parametrize("_exec, expected", [
+    (ReturnZero(), Exec), (FunctionExec(lambda: 1), Exec), (Group("g", ()), Flow), (Sequence("s", ()), Flow),
+])
+def test_exec_type_is_the_closest_class(_exec, expected):
+    engine = BaseEngine()
+    with engine.scope:
+        assert engine.return_exec_type(_exec) is expected
+
+
+def test_unknown_exec_type_is_rejected():
+    engine = BaseEngine()
+    with engine.scope, pytest.raises(UnknownExecType):
+        engine.run("build")
+
+
+def test_engine_and_layers_run_a_new_type_by_its_name():
+    class Retry(Exec):
+        pass
+
+    class RetryLayer(Layer):
+        def run_retry(self, exec_info):
+            return "layer", self.get_result(exec_info)
+
+    class RetryEngine(BaseEngine):
+        EXEC_TYPES = {Exec: "run_exec", Retry: "run_retry"}
+
+        def run_retry(self, exec_info):
+            return exec_info.exec_type
+
+    engine = RetryEngine(LAYERS=(RetryLayer,))
+    with engine.scope:
+        assert engine.run(Retry()) == ("layer", Retry)

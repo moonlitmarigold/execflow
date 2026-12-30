@@ -96,8 +96,3 @@ class FlowHandler:
             if step is _exec:
                 return *body[:i], *body[i+1:]
         return body
-
-    @staticmethod
-    def is_flow_type(_exec:Exec) -> bool:
-        """Returns whether `_exec` is a `Flow`."""
-        return isinstance(_exec, Flow)
