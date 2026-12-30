@@ -14,6 +14,7 @@ from ..inject import inject_args
 from ..check import Check
 from .error_handler import ErrorHandler, ErrorLayer
 from .flow_handler import FlowHandler
+from .events import ExecEvent
 from .info import ExecInfo
 from .layer import Layer, LayerHandler
 from .logic_handler import LogicHandler
@@ -133,6 +134,7 @@ class BaseEngine:
         """
         _exec, engine = exec_info._exec, exec_info.engine
         name:str = _exec.exec_name
+        ExecEvent.record(exec_info)
         try:
             # Start with the injected args
             result = inject_args(_exec.run)()
@@ -140,6 +142,7 @@ class BaseEngine:
             # save the new outputs
             new_vars = _exec.named_outputs(result)
             engine.scope.provide(**new_vars)
+            ExecEvent.set(provided=list(new_vars))
 
             return ExecResult.success(name)
         except Exception as ex:
@@ -157,6 +160,8 @@ class BaseEngine:
         """
         _exec, engine = exec_info._exec, exec_info.engine
         name: str = _exec.exec_name
+        ExecEvent.record(exec_info)
+        ExecEvent.set(warn=_exec.warn)
 
         try:
             # Start with the injected args
@@ -165,7 +170,9 @@ class BaseEngine:
                 return ExecResult.warning(name) if _exec.warn else ExecResult.failed(name)
 
             # save the new outputs
-            engine.scope.provide(**_exec.named_outputs(result))
+            new_vars = _exec.named_outputs(result)
+            engine.scope.provide(**new_vars)
+            ExecEvent.set(provided=list(new_vars))
             return ExecResult.success(name)
         except CheckFailed as check_failed:
             reason = str(check_failed)

@@ -2,11 +2,13 @@
 
 from typing import TYPE_CHECKING
 
+from wide_events import log_event
 from wide_events.results import ExecResult, MultiResult, SingleStatus, Status, StatusCount
 
 from ..exec import Exec
 from ..flow import Flow
 from ..inject import InjectionSystem
+from .events import ExecEvent, FlowEvent
 from .info import ExecInfo
 
 if TYPE_CHECKING:
@@ -22,6 +24,7 @@ class FlowHandler:
         Build failed -> deploy failed: [Build failed, Push skipped, teardown: [Clean ok]]
     """
 
+    @log_event
     def handle_flow(self, exec_info:ExecInfo) -> MultiResult:
         """Returns the result of the flow after its body, `on_verify` and `on_teardown`.
 
@@ -29,6 +32,8 @@ class FlowHandler:
         when the body raises, e.g. on Ctrl-C; the exception then goes on and there is no result.
         """
         flow, engine = exec_info._exec, exec_info.engine
+        ExecEvent.record(exec_info)
+        FlowEvent.set(steps=[step.exec_name for step in flow.body])
         _results:list[SingleStatus | StatusCount] = []
         ok = False
         try:
@@ -65,6 +70,7 @@ class FlowHandler:
                 next_steps.extend(generator.send((cur_step, res)))
         except StopIteration as stop:
             _results.extend(ExecResult.skipped(_exec.exec_name) for _exec in body)
+            FlowEvent.set(skipped=[_exec.exec_name for _exec in body])
             return stop.value
         raise RuntimeError(f"{flow.exec_name} yielded no step to start, but none is running")
 
@@ -75,9 +81,11 @@ class FlowHandler:
         """
         _results:list[SingleStatus | StatusCount] = []
         for step in flow.on_teardown:
-            if all(name in InjectionSystem.get() for name in step.inputs()):
+            missing = [name for name in step.inputs() if name not in InjectionSystem.get()]
+            if not missing:
                 _results.append(engine.run(step, info.depth+1))
             else:
+                FlowEvent.set(missing_inputs={step.exec_name: missing})
                 _results.append(ExecResult.skipped(step.exec_name))
         return self.build_result("teardown", _results, all(res.outcome != Status.failed for res in _results))
 

@@ -77,6 +77,8 @@ execflow.
 - The app turns a failed result into an error message and an exit code, as the engine catches every error.
 - One log event per run with the whole result tree: nested `log_event` calls are kept in the list
   `nested_events`, so sibling execs don't overwrite each other (since wide-events 3cf4871).
+- The engine writes two event blocks: `exec` (name, type, depth, provided outputs, `warn`) and `flow` (steps, skipped
+  ones, missing inputs of teardown steps). They hold names only, as a value may be a secret.
 
 ### Engine and FlowHandler
 
