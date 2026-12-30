@@ -13,7 +13,9 @@ class Recorder(logging.Handler):
         self.events = []
 
     def emit(self, record):
-        self.events.append(record.event)
+        # the scope logs its dependencies in events of their own
+        if "dependency" not in record.event:
+            self.events.append(record.event)
 
 
 @pytest.fixture

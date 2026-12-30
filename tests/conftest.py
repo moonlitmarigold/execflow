@@ -2,19 +2,8 @@ import logging
 import tempfile
 
 import pytest
-import structlog
 from execflow import FunctionExec, LoadArgs, Sequence
 from wide_events import LoggerNames, Settings
-
-
-# as App does: otherwise a scope without an app logs to stdout
-@pytest.fixture(autouse=True)
-def structlog_to_logging():
-    structlog.configure(
-        processors=[structlog.stdlib.render_to_log_kwargs],
-        wrapper_class=structlog.stdlib.BoundLogger,
-        logger_factory=structlog.stdlib.LoggerFactory(),
-    )
 
 
 # keep the files an App creates (`root_path`, the startup log) out of the user's state folder, /tmp and the repo
@@ -23,7 +12,6 @@ def run_in_tmp_path(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.chdir(tmp_path)
-
 
 
 # a loaded LoggingDependency configures logging for the whole process: undo it for the next test

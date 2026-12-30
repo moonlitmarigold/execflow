@@ -59,7 +59,9 @@ def debug_is_on() -> bool:
 
 
 def messages(log_file) -> list[str]:
-    return [json.loads(line)["message"] for line in log_file.read_text().splitlines()]
+    """The logged messages without the events of the dependencies."""
+    return [record["message"] for record in map(json.loads, log_file.read_text().splitlines())
+            if "dependency" not in record.get("event", {})]
 
 
 def test_logs_to_the_startup_file_without_a_directory(scope, startup_log, root):
@@ -104,7 +106,9 @@ def test_the_log_in_the_directory_holds_one_run_and_can_be_loaded(root):
             late()
             log = scope.get(DirectoryDependency).directory.most_recent_log
 
-    assert [event["message"] for event in log.load_file()] == ["early", "late"]
+    assert messages(log.path) == ["early", "late"]
+    # the second run emptied the file, and the log can be loaded back
+    assert len([event for event in log.load_file() if event["message"] == "early"]) == 1
 
 
 def test_apply_picks_up_changed_settings(scope):

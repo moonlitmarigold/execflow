@@ -207,7 +207,31 @@ def test_the_event_keeps_the_injected_args_of_every_load(store, events):
             scope.load_all([ImageDependency, ImageVar])
 
     load_both()
-    assert events[0]["injected"] == {"ImageDependency.load": ["image"], "ImageVar.create": ["image"]}
+    loads = [event for event in events[0]["nested_events"] if event["function"].endswith("load_dependency")]
+    assert [event["injected"] for event in loads] == [
+        {"ImageDependency.load": ["image"]}, {"ImageVar.create": ["image"]}]
+
+
+def test_loads_and_exits_are_logged_with_the_dependency(store, events):
+    with DependencyScope() as scope:
+        scope.load(ImageDependency)
+        # already loaded, so there is nothing to log
+        scope.load(ImageDependency)
+
+    name = ImageDependency.import_path()
+    assert [(event["function"], event["dependency"]) for event in events] == [
+        ("DependencyScope.load_dependency", {"name": name}), ("DependencyScope.exit_dependency", {"name": name})]
+
+
+def test_a_failed_load_is_logged_with_its_error(events):
+    with DependencyScope() as scope:
+        scope.load(InjectionDependency)
+        with raises(ArgumentNotLoaded):
+            scope.load(ImageDependency)
+
+    [failed] = [event for event in events if event["outcome"] == "failed"]
+    assert failed["dependency"] == {"name": ImageDependency.import_path()}
+    assert failed["exception"]["exception"].endswith("ArgumentNotLoaded")
 
 
 def test_provide_opens_the_store_until_the_scope_closes():

@@ -8,11 +8,16 @@ from functools import wraps
 from graphlib import TopologicalSorter
 from typing import Any, ClassVar, Self
 
-import structlog
+from wide_events import LogEvent, log_event
 
 from ..inject import InjectionSystem, inject_args
 
-logger = structlog.get_logger(__name__)
+
+class DependencyEvent(LogEvent):
+    """Which dependency an event of a scope is about: `{dependency: {name: "module.QualName"}}`."""
+
+    namespace = "dependency"
+    use_namespace_on_write = True
 
 
 class Dependency:
@@ -193,11 +198,16 @@ class DependencyScope:
         if same_name is not None:
             raise ValueError(f"{cls.import_path()} and {same_name.import_path()} are both called {cls.__name__!r}")
 
-        obj = cls.load(self)
-        self._stack.callback(self._exit, obj)
+        obj = self.load_dependency(cls)
+        self._stack.callback(self.exit_dependency, obj)
         self.loaded[cls] = obj
-        logger.info("dependency_loaded", dependency=cls.import_path())
         return obj
+
+    @log_event
+    def load_dependency[D: Dependency](self, cls: type[D]) -> D:
+        """Returns `cls`, loaded in a log event of its own, which nests into the event of an exec that loads it."""
+        DependencyEvent.set(name=cls.import_path())
+        return cls.load(self)
 
     def provide(self, /, **values: Any):
         """Stores `values` for injection by name; a name that is already stored is replaced.
@@ -215,8 +225,6 @@ class DependencyScope:
         self.load(InjectionDependency)
         # not InjectionSystem.set(): it would drop None and merge a dict into the one already stored
         InjectionSystem.get().update(values)
-        # the names only: a value may be a secret
-        logger.info("injection_provided", names=list(values))
 
     def load_all(self, deps: Iterable[type[Dependency]]):
         """Loads `deps` and their `DEPENDS_ON` chains, prerequisites first."""
@@ -224,9 +232,11 @@ class DependencyScope:
             self.load(cls)
 
     @staticmethod
-    def _exit(obj: Dependency):
+    @log_event
+    def exit_dependency(obj: Dependency):
+        """Exits `obj` in a log event of its own."""
+        DependencyEvent.set(name=type(obj).import_path())
         obj.exit()
-        logger.info("dependency_exited", dependency=type(obj).import_path())
 
 
 class ContextVarDependency(Dependency):

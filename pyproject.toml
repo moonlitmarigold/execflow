@@ -12,7 +12,6 @@ dependencies = [
     "platformdirs>=4.16.0",
     "pydantic>=2.13.5",
     "rich>=15.0.0",
-    "structlog>=26.1.0",
     "wide-events[log]>=0.1.0",
 ]
 

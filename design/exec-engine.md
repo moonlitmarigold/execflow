@@ -79,6 +79,8 @@ execflow.
   `nested_events`, so sibling execs don't overwrite each other (since wide-events 3cf4871).
 - The engine writes two event blocks: `exec` (name, type, depth, provided outputs, `warn`) and `flow` (steps, skipped
   ones, missing inputs of teardown steps). They hold names only, as a value may be a secret.
+- The scope logs each load and exit of a dependency as an event with a `dependency` block, nested if an exec loads it.
+  Since 2026-12-30, instead of structlog.
 
 ### Engine and FlowHandler
 
